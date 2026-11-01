@@ -1,0 +1,133 @@
+syntax = "v1"
+
+// ---------- 通用 ----------
+type UserInfo {
+	ID       uint64 `json:"id"`
+	Nickname string `json:"nickname"`
+	Email    string `json:"email"`
+}
+
+type OkResp {
+	Message string `json:"message"`
+}
+
+// ---------- 认证 ----------
+type RegisterReq {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Nickname string `json:"nickname"`
+}
+
+type RegisterResp {
+	User UserInfo `json:"user"`
+}
+
+type LoginReq {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type LoginResp {
+	Token string   `json:"-"`
+	User  UserInfo `json:"user"`
+}
+
+// ---------- 用户 ----------
+type UpdateMeReq {
+	Nickname string `json:"nickname"`
+	Email    string `json:"email"`
+}
+
+type ChangePasswordReq {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
+// ---------- 待办 ----------
+type TodoItem {
+	ID        uint64 `json:"id"`
+	Title     string `json:"title"`
+	Content   string `json:"content"`
+	Completed bool   `json:"completed"`
+	DueAt     string `json:"due_at"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type TodoIDReq {
+	ID uint64 `path:"id"`
+}
+
+type CreateTodoReq {
+	Title   string `json:"title"`
+	Content string `json:"content,optional"`
+	DueAt   string `json:"due_at,optional"`
+}
+
+type UpdateTodoReq {
+	ID        uint64 `path:"id"`
+	Title     string `json:"title"`
+	Content   string `json:"content,optional"`
+	Completed bool   `json:"completed"`
+	DueAt     string `json:"due_at,optional"`
+}
+
+type TodoListResp {
+	Items []TodoItem `json:"items"`
+}
+
+// ---------- 公开路由 ----------
+@server (
+	group:  auth
+	prefix: /api/auth
+)
+service todolist-api {
+	@handler RegisterHandler
+	post /register (RegisterReq) returns (RegisterResp)
+
+	@handler LoginHandler
+	post /login (LoginReq) returns (LoginResp)
+
+	@handler LogoutHandler
+	post /logout returns (OkResp)
+}
+
+// ---------- 需要登录的路由 ----------
+@server (
+	group:      user
+	prefix:     /api
+	middleware: Auth
+)
+service todolist-api {
+	@handler MeHandler
+	get /users/me returns (UserInfo)
+
+	@handler UpdateMeHandler
+	put /users/me (UpdateMeReq) returns (UserInfo)
+
+	@handler ChangePasswordHandler
+	put /users/password (ChangePasswordReq) returns (OkResp)
+}
+
+@server (
+	group:      todo
+	prefix:     /api
+	middleware: Auth
+)
+service todolist-api {
+	@handler ListTodosHandler
+	get /todos returns (TodoListResp)
+
+	@handler CreateTodoHandler
+	post /todos (CreateTodoReq) returns (TodoItem)
+
+	@handler GetTodoHandler
+	get /todos/:id (TodoIDReq) returns (TodoItem)
+
+	@handler UpdateTodoHandler
+	put /todos/:id (UpdateTodoReq) returns (TodoItem)
+
+	@handler DeleteTodoHandler
+	delete /todos/:id (TodoIDReq) returns (OkResp)
+}
+

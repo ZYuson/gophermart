@@ -1,0 +1,11 @@
+# 编译产物
+*.exe
+/todolist/todolist
+# 旧备份
+*.bak/
+internal.bak/
+# IDE
+.idea/
+.vscode/
+# 日志
+*.log

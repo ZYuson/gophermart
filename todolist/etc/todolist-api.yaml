@@ -1,0 +1,8 @@
+Name: todolist-api
+Host: 0.0.0.0
+Port: 8888
+
+MySQL:
+  DSN: ${MYSQL_DSN}
+
+SecureCookie: false
