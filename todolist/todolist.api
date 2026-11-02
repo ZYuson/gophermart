@@ -72,8 +72,19 @@ type UpdateTodoReq {
 	DueAt     string `json:"due_at,optional"`
 }
 
+type ListTodosReq {
+	Status   string `form:"status,optional"`
+	Keyword  string `form:"keyword,optional"`
+	Sort     string `form:"sort,optional"`
+	Page     int    `form:"page,optional"`
+	PageSize int    `form:"page_size,optional"`
+}
+
 type TodoListResp {
-	Items []TodoItem `json:"items"`
+	Items	 []TodoItem `json:"items"`
+	Total    int64   	`json:"total"`
+	Page     int     	`json:"page"`
+	PageSize int     	`json:"page_size"`
 }
 
 // ---------- 公开路由 ----------
@@ -116,7 +127,7 @@ service todolist-api {
 )
 service todolist-api {
 	@handler ListTodosHandler
-	get /todos returns (TodoListResp)
+	get /todos (ListTodosReq) returns (TodoListResp)
 
 	@handler CreateTodoHandler
 	post /todos (CreateTodoReq) returns (TodoItem)
