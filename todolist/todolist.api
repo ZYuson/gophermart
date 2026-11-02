@@ -81,10 +81,10 @@ type ListTodosReq {
 }
 
 type TodoListResp {
-	Items	 []TodoItem `json:"items"`
-	Total    int64   	`json:"total"`
-	Page     int     	`json:"page"`
-	PageSize int     	`json:"page_size"`
+	Items    []TodoItem `json:"items"`
+	Total    int64      `json:"total"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"page_size"`
 }
 
 // ---------- 公开路由 ----------

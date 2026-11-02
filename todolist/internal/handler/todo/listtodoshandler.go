@@ -7,14 +7,22 @@ import (
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"
+
+	"todolist/internal/apperr"
 	"todolist/internal/logic/todo"
 	"todolist/internal/svc"
+	"todolist/internal/types"
 )
 
 func ListTodosHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		var req types.ListTodosReq
+		if err := httpx.Parse(r, &req); err != nil {
+			httpx.ErrorCtx(r.Context(), w, apperr.BadRequest("请求参数格式不正确"))
+			return
+		}
 		l := todo.NewListTodosLogic(r.Context(), svcCtx)
-		resp, err := l.ListTodos()
+		resp, err := l.ListTodos(&req)
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {

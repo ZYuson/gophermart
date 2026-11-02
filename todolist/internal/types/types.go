@@ -14,6 +14,14 @@ type CreateTodoReq struct {
 	DueAt   string `json:"due_at,optional"`
 }
 
+type ListTodosReq struct {
+	Status   string `form:"status,optional"`
+	Keyword  string `form:"keyword,optional"`
+	Sort     string `form:"sort,optional"`
+	Page     int    `form:"page,optional"`
+	PageSize int    `form:"page_size,optional"`
+}
+
 type LoginReq struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
@@ -53,7 +61,10 @@ type TodoItem struct {
 }
 
 type TodoListResp struct {
-	Items []TodoItem `json:"items"`
+	Items    []TodoItem `json:"items"`
+	Total    int64      `json:"total"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"page_size"`
 }
 
 type UpdateMeReq struct {
