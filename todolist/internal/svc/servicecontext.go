@@ -19,6 +19,8 @@ import (
 type ServiceContext struct {
 	Config		config.Config
 	DB 			*gorm.DB
+	Users 		*store.UserStore
+	Todos 		*store.TodoStore
 	Sessions 	*store.SessionStore
 	Auth		rest.Middleware
 }
@@ -30,6 +32,8 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	return &ServiceContext{
 		Config:		c,
 		DB: 		db,
+		Users:		store.NewUserStore(db),
+		Todos:		store.NewTodoStore(db),
 		Sessions:	sessions,
 		Auth:		middleware.Auth(sessions),
 	}

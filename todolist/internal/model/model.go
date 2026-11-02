@@ -6,7 +6,7 @@ type User struct {
 	ID				uint64
 	Email			string
 	Nickname		string
-	PasswordHash	string	`json:"-"`
+	PasswordHash	string
 	CreatedAt		time.Time
 	UpdatedAt		time.Time
 }
@@ -29,3 +29,7 @@ type Session struct {
 	ExpiresAt	time.Time
 	CreatedAt 	time.Time
 }
+
+func (User) TableName() string    { return "users" }
+func (Todo) TableName() string    { return "todos" }
+func (Session) TableName() string { return "sessions" }
