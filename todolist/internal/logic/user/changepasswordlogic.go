@@ -5,16 +5,16 @@ package user
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
 
 	"todolist/internal/apperr"
-	"todolist/internal/model"
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
+	"todolist/internal/validate"
 )
 
 type ChangePasswordLogic struct {
@@ -36,12 +36,11 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) (*typ
 	if err != nil {
 		return nil, err
 	}
-	if len(req.NewPassword) < 8 || len(req.NewPassword) > 72 {
-		return nil, apperr.BadRequest("新密码长度需要在 8~72 位之间")
+	if err := validate.Password(req.NewPassword); err != nil {
+		return nil, err
 	}
 
-	var user model.User
-	err = l.svcCtx.DB.WithContext(l.ctx).Take(&user, userID).Error
+	user, err := l.svcCtx.Users.GetByID(l.ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -51,18 +50,11 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) (*typ
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("hash password: %w", err)
 	}
 
 	// 改密码和踢掉所有设备必须一起成功
-	err = l.svcCtx.DB.WithContext(l.ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&model.User{}).Where("id = ?", userID).
-			Update("password_hash", string(hash)).Error; err != nil {
-			return err
-		}
-		return tx.Where("user_id = ?", userID).Delete(&model.Session{}).Error
-	})
-	if err != nil {
+	if err := l.svcCtx.Users.UpdatePassword(l.ctx, userID, string(hash)); err != nil {
 		return nil, err
 	}
 

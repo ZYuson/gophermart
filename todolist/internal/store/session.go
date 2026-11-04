@@ -37,7 +37,3 @@ func (s *SessionStore) Get(ctx context.Context, tokenHash string) (*model.Sessio
 func (s *SessionStore) Delete(ctx context.Context, tokenHash string) error {
 	return s.db.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&model.Session{}).Error
 }
-
-func (s *SessionStore) DeleteByUser(ctx context.Context, userID uint64) error {
-	return s.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&model.Session{}).Error
-}

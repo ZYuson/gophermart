@@ -8,11 +8,11 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 
-	"todolist/internal/apperr"
 	"todolist/internal/model"
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
+	"todolist/internal/validate"
 )
 
 type CreateTodoLogic struct {
@@ -34,8 +34,9 @@ func (l *CreateTodoLogic) CreateTodo(req *types.CreateTodoReq) (*types.TodoItem,
 	if err != nil {
 		return nil, err
 	}
-	if req.Title == "" {
-		return nil, apperr.BadRequest("标题不能为空")
+	title, err := validate.Title(req.Title)
+	if err != nil {
+		return nil, err
 	}
 	dueAt, err := parseDueAt(req.DueAt)
 	if err != nil {
@@ -43,11 +44,11 @@ func (l *CreateTodoLogic) CreateTodo(req *types.CreateTodoReq) (*types.TodoItem,
 	}
 	todo := model.Todo{
 		UserID:  userID,
-		Title:   req.Title,
+		Title:   title,
 		Content: req.Content,
 		DueAt:   dueAt,
 	}
-	if err := l.svcCtx.DB.WithContext(l.ctx).Create(&todo).Error; err != nil {
+	if err := l.svcCtx.Todos.Create(l.ctx, &todo); err != nil {
 		return nil, err
 	}
 	item := toItem(todo)

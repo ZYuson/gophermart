@@ -7,21 +7,24 @@ import (
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"
-	
+
+	"todolist/internal/logic/auth"
 	"todolist/internal/session"
-	"todolist/internal/types"
 	"todolist/internal/svc"
 )
 
 func LogoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		var token string
 		if c, err := r.Cookie(session.CookieName); err == nil {
-			if err := svcCtx.Sessions.Delete(r.Context(), session.HashToken(c.Value)); err != nil {
-				httpx.ErrorCtx(r.Context(), w, err)
-				return
-			}
+			token = c.Value
+		}
+		resp, err := auth.NewLogoutLogic(r.Context(), svcCtx).Logout(token)
+		if err != nil {
+			httpx.ErrorCtx(r.Context(), w, err)
+			return
 		}
 		session.ClearCookie(w)
-		httpx.OkJsonCtx(r.Context(), w, types.OkResp{Message: "已退出"})
+		httpx.OkJsonCtx(r.Context(), w, resp)
 	}
 }

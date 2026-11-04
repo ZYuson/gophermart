@@ -5,11 +5,13 @@ package auth
 
 import (
 	"context"
-
-	"todolist/internal/svc"
-	"todolist/internal/types"
+	"fmt"
 
 	"github.com/zeromicro/go-zero/core/logx"
+
+	"todolist/internal/session"
+	"todolist/internal/svc"
+	"todolist/internal/types"
 )
 
 type LogoutLogic struct {
@@ -26,8 +28,11 @@ func NewLogoutLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LogoutLogi
 	}
 }
 
-func (l *LogoutLogic) Logout() (resp *types.OkResp, err error) {
-	// todo: add your logic here and delete this line
-
-	return
+func (l *LogoutLogic) Logout(token string) (*types.OkResp, error) {
+	if token != "" {
+		if err := l.svcCtx.Sessions.Delete(l.ctx, session.HashToken(token)); err != nil {
+			return nil, fmt.Errorf("delete session: %w", err)
+		}
+	}
+	return &types.OkResp{Message: "已退出"}, nil
 }

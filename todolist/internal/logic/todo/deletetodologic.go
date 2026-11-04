@@ -8,8 +8,6 @@ import (
 
 	"github.com/zeromicro/go-zero/core/logx"
 
-	"todolist/internal/apperr"
-	"todolist/internal/model"
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
@@ -34,16 +32,8 @@ func (l *DeleteTodoLogic) DeleteTodo(req *types.TodoIDReq) (*types.OkResp, error
 	if err != nil {
 		return nil, err
 	}
-
-	tx := l.svcCtx.DB.WithContext(l.ctx).
-		Where("id = ? AND user_id = ?", req.ID, userID).
-		Delete(&model.Todo{})
-	if tx.Error != nil {
-		return nil, tx.Error
+	if err := l.svcCtx.Todos.Delete(l.ctx, userID, req.ID); err != nil {
+		return nil, err
 	}
-	if tx.RowsAffected == 0 {
-		return nil, apperr.NotFound("待办不存在")
-	}
-
 	return &types.OkResp{Message: "已删除"}, nil
 }

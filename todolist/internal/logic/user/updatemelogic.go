@@ -5,16 +5,13 @@ package user
 
 import (
 	"context"
-	"errors"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"gorm.io/gorm"
 
-	"todolist/internal/apperr"
-	"todolist/internal/model"
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
+	"todolist/internal/validate"
 )
 
 type UpdateMeLogic struct {
@@ -36,22 +33,18 @@ func (l *UpdateMeLogic) UpdateMe(req *types.UpdateMeReq) (*types.UserInfo, error
 	if err != nil {
 		return nil, err
 	}
-	if req.Email == "" || req.Nickname == "" {
-		return nil, apperr.BadRequest("邮箱和昵称不能为空")
-	}
-
-	err = l.svcCtx.DB.WithContext(l.ctx).Model(&model.User{}).
-		Where("id = ?", userID).
-		Updates(map[string]any{
-			"nickname": req.Nickname,
-			"email":    req.Email,
-		}).Error
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, apperr.Conflict("邮箱已被其他账号使用")
-	}
+	nickname, err := validate.Nickname(req.Nickname)
 	if err != nil {
 		return nil, err
 	}
+	email, err := validate.Email(req.Email)
+	if err != nil {
+		return nil, err
+	}
+	
+	if err := l.svcCtx.Users.UpdateProfile(l.ctx, userID, nickname, email); err != nil {
+		return nil, err
+	}
 
-	return &types.UserInfo{ID: userID, Nickname: req.Nickname, Email: req.Email}, nil
+	return &types.UserInfo{ID: userID, Nickname: nickname, Email: email}, nil
 }

@@ -9,14 +9,15 @@ import (
 
 var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
-func Email(s string) error {
+func Email(s string) (string, error) {
+	s = strings.TrimSpace(s)
 	if !emailRe.MatchString(s) {
-		return apperr.BadRequest("邮箱格式不正确")
+		return "", apperr.BadRequest("邮箱格式不正确")
 	}
 	if len(s) > 255 { // 对应 users.email VARCHAR(255)
-		return apperr.BadRequest("邮箱过长")
+		return "", apperr.BadRequest("邮箱过长")
 	}
-	return nil
+	return s, nil
 }
 
 // Password 与 bcrypt 的上限保持一致（72 字节）。
@@ -27,13 +28,13 @@ func Password(s string) error {
 	return nil
 }
 
-// Nickname 同时做 trim 校验，调用方拿到的就是干净的字符串。
-func Nickname(s string) error {
-	n := len([]rune(strings.TrimSpace(s)))
-	if n < 1 || n > 64 { // 对应 users.nickname VARCHAR(64)
-		return apperr.BadRequest("昵称长度需要在 1~64 个字符之间")
+// Nickname 返回 trim 之后的昵称，空昵称和超长昵称都在这里拦掉。
+func Nickname(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if n := len([]rune(s)); n < 1 || n > 64 { // 对应 users.nickname VARCHAR(64)
+		return "", apperr.BadRequest("昵称长度需要在 1~64 个字符之间")
 	}
-	return nil
+	return s, nil
 }
 
 // Title 返回 trim 之后的标题，空标题和超长标题都在这里拦掉，

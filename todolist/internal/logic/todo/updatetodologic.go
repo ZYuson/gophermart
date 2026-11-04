@@ -5,16 +5,14 @@ package todo
 
 import (
 	"context"
-	"errors"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"gorm.io/gorm"
 
-	"todolist/internal/apperr"
-	"todolist/internal/model"
 	"todolist/internal/session"
+	"todolist/internal/store"
 	"todolist/internal/svc"
 	"todolist/internal/types"
+	"todolist/internal/validate"
 )
 
 type UpdateTodoLogic struct {
@@ -36,39 +34,24 @@ func (l *UpdateTodoLogic) UpdateTodo(req *types.UpdateTodoReq) (*types.TodoItem,
 	if err != nil {
 		return nil, err
 	}
-	if req.Title == "" {
-		return nil, apperr.BadRequest("标题不能为空")
+	title, err := validate.Title(req.Title)
+	if err != nil {
+		return nil, err
 	}
 	dueAt, err := parseDueAt(req.DueAt)
 	if err != nil {
 		return nil, err
 	}
 
-	// 用 map：completed=false 和 due_at=nil 才写得进去
-	err = l.svcCtx.DB.WithContext(l.ctx).Model(&model.Todo{}).
-		Where("id = ? AND user_id = ?", req.ID, userID).
-		Updates(map[string]any{
-			"title":     req.Title,
-			"content":   req.Content,
-			"completed": req.Completed,
-			"due_at":    dueAt,
-		}).Error
+	todo, err := l.svcCtx.Todos.Update(l.ctx, userID, req.ID, store.TodoPatch{
+		Title:     title,
+		Content:   req.Content,
+		Completed: req.Completed,
+		DueAt:     dueAt,
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	// 再查一次：既能拿最新的 updated_at，也能判断"这条到底存不存在"
-	var todo model.Todo
-	err = l.svcCtx.DB.WithContext(l.ctx).
-		Where("id = ? AND user_id = ?", req.ID, userID).
-		Take(&todo).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, apperr.NotFound("待办不存在")
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	item := toItem(todo)
+	item := toItem(*todo)
 	return &item, nil
 }

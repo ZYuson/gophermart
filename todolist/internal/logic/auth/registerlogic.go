@@ -5,16 +5,15 @@ package auth
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/zeromicro/go-zero/core/logx"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/gorm"
 
-	"todolist/internal/apperr"
 	"todolist/internal/model"
 	"todolist/internal/svc"
 	"todolist/internal/types"
+	"todolist/internal/validate"
 )
 
 type RegisterLogic struct {
@@ -32,25 +31,27 @@ func NewRegisterLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Register
 }
 
 func (l *RegisterLogic) Register(req *types.RegisterReq) (*types.RegisterResp, error) {
-	if req.Email == "" || req.Nickname == "" {
-		return nil, apperr.BadRequest("邮箱和昵称不能为空")
-	}
-	if len(req.Password) < 8 || len(req.Password) > 72 {
-		return nil, apperr.BadRequest("密码长度需要在 8~72 位之间")
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	email, err := validate.Email(req.Email)
 	if err != nil {
 		return nil, err
 	}
+	if err := validate.Password(req.Password); err != nil {
+		return nil, err
+	}
+	nickname, err := validate.Nickname(req.Nickname)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
 	user := model.User{
-		Email:        req.Email,
-		Nickname:     req.Nickname,
+		Email:        email,
+		Nickname:     nickname,
 		PasswordHash: string(hash),
 	}
-	if err := l.svcCtx.DB.WithContext(l.ctx).Create(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, apperr.Conflict("该邮箱已注册")
-		}
+	if err := l.svcCtx.Users.Create(l.ctx, &user); err != nil {
 		return nil, err
 	}
 	return &types.RegisterResp{User: types.UserInfo{

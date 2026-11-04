@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -105,7 +106,7 @@ func (s *TodoStore) Get(ctx context.Context, userID, id uint64) (*model.Todo, er
 	err := s.db.WithContext(ctx).
 		Where("id = ? AND user_id = ?", id, userID).
 		Take(&t).Error
-	if err == gorm.ErrRecordNotFound {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, errTodoNotFound
 	}
 	if err != nil {
