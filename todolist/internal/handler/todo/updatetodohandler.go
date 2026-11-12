@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/zeromicro/go-zero/rest/httpx"
+	"github.com/zeromicro/go-zero/core/logx"
 
 	"todolist/internal/apperr"
 	"todolist/internal/logic/todo"
@@ -18,6 +19,7 @@ func UpdateTodoHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req types.UpdateTodoReq
 		if err := httpx.Parse(r, &req); err != nil {
+			logx.WithContext(r.Context()).Errorf("parse update todo: %v", err)
 			httpx.ErrorCtx(r.Context(), w, apperr.BadRequest("请求参数格式不正确"))
 			return
 		}

@@ -75,9 +75,9 @@ type UpdateMeReq struct {
 type UpdateTodoReq struct {
 	ID        uint64 `path:"id"`
 	Title     string `json:"title"`
-	Content   string `json:"content,optional"`
+	Content   string `json:"content"`
 	Completed bool   `json:"completed"`
-	DueAt     string `json:"due_at,optional"`
+	DueAt     string `json:"due_at"`
 }
 
 type UserInfo struct {
