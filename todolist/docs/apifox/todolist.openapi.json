@@ -1,0 +1,1102 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "默认模块",
+    "description": "",
+    "version": "1.0.0"
+  },
+  "tags": [],
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "summary": "注册",
+        "deprecated": false,
+        "description": "创建新用户。邮箱全局唯一（重复会 409），密码 8~72 位，昵称 1~64 字符。注册成功不会自动登录，需要再调用登录接口拿 Cookie。",
+        "tags": [],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "email",
+                  "password",
+                  "nickname"
+                ],
+                "properties": {
+                  "password": {
+                    "description": "密码，8~72 位",
+                    "example": "Test1234!",
+                    "type": "string"
+                  },
+                  "nickname": {
+                    "description": "昵称，1~64 字符",
+                    "example": "我",
+                    "type": "string"
+                  },
+                  "email": {
+                    "format": "email",
+                    "example": "me@test.dev",
+                    "description": "登录邮箱，全局唯一",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "description": "用户 ID",
+                          "example": 1,
+                          "type": "integer"
+                        },
+                        "nickname": {
+                          "description": "昵称",
+                          "example": "我",
+                          "type": "string"
+                        },
+                        "email": {
+                          "description": "邮箱",
+                          "example": "me@test.dev",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "邮箱格式不正确"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "该邮箱已注册"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "登录",
+        "deprecated": false,
+        "description": "校验邮箱密码。成功后响应头写入 Set-Cookie: todolist_sid（HttpOnly，7 天有效）。Apifox 会自动保存该 Cookie 并在同域请求中自动携带；本服务只认 Cookie，不支持 Authorization: Bearer。",
+        "tags": [],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "description": "密码",
+                    "example": "Test1234!",
+                    "type": "string"
+                  },
+                  "email": {
+                    "description": "邮箱",
+                    "example": "me@test.dev",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "description": "用户 ID",
+                          "example": 1,
+                          "type": "integer"
+                        },
+                        "nickname": {
+                          "description": "昵称",
+                          "example": "我",
+                          "type": "string"
+                        },
+                        "email": {
+                          "description": "邮箱",
+                          "example": "me@test.dev",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "example": "todolist_sid=...; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax",
+                "required": false,
+                "description": "会话 Cookie",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "邮箱或密码错误"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "退出登录",
+        "deprecated": false,
+        "description": "退出当前会话：服务端删除 session 记录并清除 Cookie。需要已登录。",
+        "tags": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "已退出"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "请先登录"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/todos": {
+      "post": {
+        "summary": "创建待办",
+        "deprecated": false,
+        "description": "为当前登录用户创建一条待办。title 必填，content 和 due_at 可选；due_at 必须是 RFC3339 格式。",
+        "tags": [],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "title": {
+                    "description": "标题，1~255 字符",
+                    "example": "买菜",
+                    "type": "string"
+                  },
+                  "due_at": {
+                    "description": "截止时间，RFC3339 格式，可选",
+                    "example": "2026-11-20T18:00:00+08:00",
+                    "type": "string"
+                  },
+                  "content": {
+                    "description": "内容，可选",
+                    "example": "西红柿、鸡蛋",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated_at": {
+                      "type": "string",
+                      "example": "2026-11-12T13:25:19+08:00"
+                    },
+                    "content": {
+                      "type": "string",
+                      "example": "西红柿、鸡蛋"
+                    },
+                    "due_at": {
+                      "description": "截止时间，RFC3339；无截止时间为空串",
+                      "example": "2026-11-20T18:00:00+08:00",
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "example": "2026-11-12T13:25:19+08:00"
+                    },
+                    "title": {
+                      "type": "string",
+                      "example": "买菜"
+                    },
+                    "id": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "completed": {
+                      "type": "boolean",
+                      "example": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "标题长度需要在 1~255 个字符之间"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "请先登录"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "get": {
+        "summary": "查询待办列表",
+        "deprecated": false,
+        "description": "分页查询当前登录用户的待办，支持状态筛选、标题关键词搜索和排序。只会返回自己的数据。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "筛选：all | active | completed，默认 all",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "按标题模糊搜索",
+            "required": false,
+            "example": "买菜",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "排序：created_desc | created_asc | due_asc | title_asc，默认 created_desc",
+            "required": false,
+            "example": "created_desc",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，默认 1",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数，默认 10，最大 50",
+            "required": false,
+            "example": 10,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "completed": {
+                            "example": false,
+                            "type": "boolean"
+                          },
+                          "due_at": {
+                            "example": "2026-11-20T18:00:00+08:00",
+                            "description": "截止时间，RFC3339；无截止时间为空串",
+                            "type": "string"
+                          },
+                          "content": {
+                            "example": "西红柿、鸡蛋",
+                            "type": "string"
+                          },
+                          "id": {
+                            "example": 1,
+                            "type": "integer"
+                          },
+                          "created_at": {
+                            "example": "2026-11-12T13:25:19+08:00",
+                            "type": "string"
+                          },
+                          "title": {
+                            "example": "买菜",
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "example": "2026-11-12T13:25:19+08:00",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "page_size": {
+                      "example": 10,
+                      "type": "integer"
+                    },
+                    "total": {
+                      "example": 1,
+                      "type": "integer"
+                    },
+                    "page": {
+                      "example": 1,
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "status 只能是 all、active 或 completed",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "请先登录",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/todos/{id}": {
+      "get": {
+        "summary": "查询待办详情",
+        "deprecated": false,
+        "description": "按 ID 查询自己的待办详情。别人的 ID 等同不存在，返回 404。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "待办 ID",
+            "required": true,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "completed": {
+                      "example": false,
+                      "type": "boolean"
+                    },
+                    "due_at": {
+                      "example": "2026-11-20T18:00:00+08:00",
+                      "description": "截止时间，RFC3339；无截止时间为空串",
+                      "type": "string"
+                    },
+                    "content": {
+                      "example": "西红柿、鸡蛋",
+                      "type": "string"
+                    },
+                    "id": {
+                      "example": 1,
+                      "type": "integer"
+                    },
+                    "created_at": {
+                      "example": "2026-11-12T13:25:19+08:00",
+                      "type": "string"
+                    },
+                    "title": {
+                      "example": "买菜",
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "example": "2026-11-12T13:25:19+08:00",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "请先登录",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "待办不存在",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "put": {
+        "summary": "更新待办",
+        "deprecated": false,
+        "description": "全量更新待办。title、content、completed、due_at 四个字段都必须传（少传返回 400）；想清空截止时间就传 due_at 空串。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "待办 ID",
+            "required": true,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "title",
+                  "content",
+                  "completed",
+                  "due_at"
+                ],
+                "properties": {
+                  "due_at": {
+                    "example": "2026-11-20T18:00:00+08:00",
+                    "description": "截止时间，RFC3339；空串表示清空",
+                    "type": "string"
+                  },
+                  "completed": {
+                    "example": true,
+                    "description": "是否完成",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "example": "买菜",
+                    "description": "标题",
+                    "type": "string"
+                  },
+                  "content": {
+                    "example": "西红柿、鸡蛋",
+                    "description": "内容",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "completed": {
+                      "example": false,
+                      "type": "boolean"
+                    },
+                    "due_at": {
+                      "example": "2026-11-20T18:00:00+08:00",
+                      "description": "截止时间，RFC3339；无截止时间为空串",
+                      "type": "string"
+                    },
+                    "content": {
+                      "example": "西红柿、鸡蛋",
+                      "type": "string"
+                    },
+                    "id": {
+                      "example": 1,
+                      "type": "integer"
+                    },
+                    "created_at": {
+                      "example": "2026-11-12T13:25:19+08:00",
+                      "type": "string"
+                    },
+                    "title": {
+                      "example": "买菜",
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "example": "2026-11-12T13:25:19+08:00",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "请求参数格式不正确",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "请先登录",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "待办不存在",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "delete": {
+        "summary": "删除待办",
+        "deprecated": false,
+        "description": "删除自己的待办。删别人的或不存在的都返回 404。",
+        "tags": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "待办 ID",
+            "required": true,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "example": "已删除",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "请先登录",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "example": "待办不存在",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "summary": "查询个人信息",
+        "deprecated": false,
+        "description": "查询当前登录用户的资料。",
+        "tags": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "用户 ID",
+                      "example": 1,
+                      "type": "integer"
+                    },
+                    "nickname": {
+                      "description": "昵称",
+                      "example": "我",
+                      "type": "string"
+                    },
+                    "email": {
+                      "description": "邮箱",
+                      "example": "me@test.dev",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "请先登录"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      },
+      "put": {
+        "summary": "修改个人信息",
+        "deprecated": false,
+        "description": "修改昵称和邮箱。邮箱需要符合格式，被其他账号占用时返回 409。",
+        "tags": [],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "nickname",
+                  "email"
+                ],
+                "properties": {
+                  "nickname": {
+                    "description": "昵称，1~64 字符",
+                    "example": "我",
+                    "type": "string"
+                  },
+                  "email": {
+                    "format": "email",
+                    "example": "me@test.dev",
+                    "description": "邮箱",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "用户 ID",
+                      "example": 1,
+                      "type": "integer"
+                    },
+                    "nickname": {
+                      "description": "昵称",
+                      "example": "我",
+                      "type": "string"
+                    },
+                    "email": {
+                      "description": "邮箱",
+                      "example": "me@test.dev",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "邮箱格式不正确"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "请先登录"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "邮箱已被其他账号使用"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/users/password": {
+      "put": {
+        "summary": "修改密码",
+        "deprecated": false,
+        "description": "修改密码。新密码 8~72 位；成功后所有会话失效，需要用新密码重新登录。",
+        "tags": [],
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "old_password",
+                  "new_password"
+                ],
+                "properties": {
+                  "old_password": {
+                    "description": "原密码",
+                    "example": "Test1234!",
+                    "type": "string"
+                  },
+                  "new_password": {
+                    "description": "新密码，8~72 位",
+                    "example": "NewPass1234",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "密码已修改，请重新登录"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "原密码不正确"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "请先登录"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "schemas": {},
+    "responses": {},
+    "securitySchemes": {}
+  },
+  "servers": [],
+  "security": []
+}
