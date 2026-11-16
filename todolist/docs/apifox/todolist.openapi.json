@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.1",
   "info": {
-    "title": "默认模块",
+    "title": "todolist API",
     "description": "",
     "version": "1.0.0"
   },
@@ -38,7 +38,7 @@
                 "properties": {
                   "password": {
                     "description": "密码，8~72 位",
-                    "example": "Test1234!",
+                    "example": "Passw0rd!",
                     "type": "string"
                   },
                   "nickname": {
@@ -148,7 +148,7 @@
                 "properties": {
                   "password": {
                     "description": "密码",
-                    "example": "Test1234!",
+                    "example": "Passw0rd!",
                     "type": "string"
                   },
                   "email": {
@@ -386,7 +386,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "get": {
         "summary": "查询待办列表",
@@ -542,7 +546,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/todos/{id}": {
@@ -640,7 +648,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "put": {
         "summary": "更新待办",
@@ -790,7 +802,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "delete": {
         "summary": "删除待办",
@@ -861,7 +877,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/users/me": {
@@ -918,7 +938,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       },
       "put": {
         "summary": "修改个人信息",
@@ -1032,7 +1056,11 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/api/users/password": {
@@ -1055,12 +1083,12 @@
                 "properties": {
                   "old_password": {
                     "description": "原密码",
-                    "example": "Test1234!",
+                    "example": "Passw0rd!",
                     "type": "string"
                   },
                   "new_password": {
                     "description": "新密码，8~72 位",
-                    "example": "NewPass1234",
+                    "example": "NewPassw0rd!",
                     "type": "string"
                   }
                 },
@@ -1120,14 +1148,24 @@
             }
           }
         },
-        "security": []
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     }
   },
   "components": {
     "schemas": {},
     "responses": {},
-    "securitySchemes": {}
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "todolist_sid"
+      }
+    }
   },
   "servers": [
     {
