@@ -5,14 +5,26 @@
     "description": "",
     "version": "1.0.0"
   },
-  "tags": [],
+  "tags": [
+    {
+      "name": "01-Auth"
+    },
+    {
+      "name": "02-Todo"
+    },
+    {
+      "name": "03-User"
+    }
+  ],
   "paths": {
     "/api/auth/register": {
       "post": {
         "summary": "注册",
         "deprecated": false,
         "description": "创建新用户。邮箱全局唯一（重复会 409），密码 8~72 位，昵称 1~64 字符。注册成功不会自动登录，需要再调用登录接口拿 Cookie。",
-        "tags": [],
+        "tags": [
+          "01-Auth"
+        ],
         "parameters": [],
         "requestBody": {
           "content": {
@@ -121,7 +133,9 @@
         "summary": "登录",
         "deprecated": false,
         "description": "校验邮箱密码。成功后响应头写入 Set-Cookie: todolist_sid（HttpOnly，7 天有效）。Apifox 会自动保存该 Cookie 并在同域请求中自动携带；本服务只认 Cookie，不支持 Authorization: Bearer。",
-        "tags": [],
+        "tags": [
+          "01-Auth"
+        ],
         "parameters": [],
         "requestBody": {
           "content": {
@@ -217,7 +231,9 @@
         "summary": "退出登录",
         "deprecated": false,
         "description": "退出当前会话：服务端删除 session 记录并清除 Cookie。需要已登录。",
-        "tags": [],
+        "tags": [
+          "01-Auth"
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -261,7 +277,9 @@
         "summary": "创建待办",
         "deprecated": false,
         "description": "为当前登录用户创建一条待办。title 必填，content 和 due_at 可选；due_at 必须是 RFC3339 格式。",
-        "tags": [],
+        "tags": [
+          "02-Todo"
+        ],
         "parameters": [],
         "requestBody": {
           "content": {
@@ -374,7 +392,9 @@
         "summary": "查询待办列表",
         "deprecated": false,
         "description": "分页查询当前登录用户的待办，支持状态筛选、标题关键词搜索和排序。只会返回自己的数据。",
-        "tags": [],
+        "tags": [
+          "02-Todo"
+        ],
         "parameters": [
           {
             "name": "status",
@@ -530,7 +550,9 @@
         "summary": "查询待办详情",
         "deprecated": false,
         "description": "按 ID 查询自己的待办详情。别人的 ID 等同不存在，返回 404。",
-        "tags": [],
+        "tags": [
+          "02-Todo"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -624,7 +646,9 @@
         "summary": "更新待办",
         "deprecated": false,
         "description": "全量更新待办。title、content、completed、due_at 四个字段都必须传（少传返回 400）；想清空截止时间就传 due_at 空串。",
-        "tags": [],
+        "tags": [
+          "02-Todo"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -772,7 +796,9 @@
         "summary": "删除待办",
         "deprecated": false,
         "description": "删除自己的待办。删别人的或不存在的都返回 404。",
-        "tags": [],
+        "tags": [
+          "02-Todo"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -843,7 +869,9 @@
         "summary": "查询个人信息",
         "deprecated": false,
         "description": "查询当前登录用户的资料。",
-        "tags": [],
+        "tags": [
+          "03-User"
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -896,7 +924,9 @@
         "summary": "修改个人信息",
         "deprecated": false,
         "description": "修改昵称和邮箱。邮箱需要符合格式，被其他账号占用时返回 409。",
-        "tags": [],
+        "tags": [
+          "03-User"
+        ],
         "parameters": [],
         "requestBody": {
           "content": {
@@ -1010,7 +1040,9 @@
         "summary": "修改密码",
         "deprecated": false,
         "description": "修改密码。新密码 8~72 位；成功后所有会话失效，需要用新密码重新登录。",
-        "tags": [],
+        "tags": [
+          "03-User"
+        ],
         "parameters": [],
         "requestBody": {
           "content": {
@@ -1097,6 +1129,11 @@
     "responses": {},
     "securitySchemes": {}
   },
-  "servers": [],
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8888",
+      "description": "本地"
+    }
+  ],
   "security": []
 }
