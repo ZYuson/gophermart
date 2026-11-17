@@ -14,7 +14,6 @@ import (
 )
 
 // TodoStore 是待办表唯一的数据入口。
-// 所有方法都要求带 userID：别人的数据在这里等同于“不存在”。
 type TodoStore struct {
 	db *gorm.DB
 }
@@ -41,7 +40,6 @@ type TodoFilter struct {
 }
 
 // Normalize 校验筛选参数并补默认值。
-// 必须由调用方在 List 之前调用：响应里要回显补过默认值的 Page / PageSize。
 func (f *TodoFilter) Normalize() error {
 	if f.Status == "" {
 		f.Status = "all"
@@ -130,7 +128,6 @@ type TodoPatch struct {
 }
 
 // Update 返回更新后的完整记录。
-// 用 map 而不是结构体：只有 map 才能把 completed=false、due_at=NULL 写进去。
 func (s *TodoStore) Update(ctx context.Context, userID, id uint64, p TodoPatch) (*model.Todo, error) {
 	err := s.db.WithContext(ctx).Model(&model.Todo{}).
 		Where("id = ? AND user_id = ?", id, userID).
@@ -143,7 +140,6 @@ func (s *TodoStore) Update(ctx context.Context, userID, id uint64, p TodoPatch) 
 	if err != nil {
 		return nil, fmt.Errorf("update todo %d: %w", id, err)
 	}
-	// 更新影响 0 行时这里会返回“待办不存在”，正好覆盖“越权改别人的”这种情况
 	return s.Get(ctx, userID, id)
 }
 

@@ -28,7 +28,6 @@ func (s *UserStore) Create(ctx context.Context, u *model.User) error {
 	return nil
 }
 
-// GetByEmail 查不到时返回 (nil, nil)：登录逻辑要自己决定对外怎么说，
 // 避免“邮箱不存在”和“密码错误”给出不同提示。
 func (s *UserStore) GetByEmail(ctx context.Context, email string) (*model.User, error) {
 	var u model.User
