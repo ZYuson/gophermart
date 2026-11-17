@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>TodoList · 后端基础作业</title>
+  <script>
+    // 在样式加载前确定主题，避免刷新时闪一下浅色
+    (function () {
+      try {
+        var saved = localStorage.getItem('todolist-theme');
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+  <!-- 启动检查 -->
+  <div id="boot-screen" class="boot-screen">
+    <div class="boot-spinner" aria-hidden="true"></div>
+    <p>正在检查登录状态…</p>
+    <p class="boot-hint">若长时间停在这里，请确认已运行 <code>python web/serve.py</code>，并通过 <code>http://127.0.0.1:3000</code> 打开页面</p>
+  </div>
+
+  <!-- 提示消息 -->
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ========== 登录 / 注册 ========== -->
+  <section id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-deco auth-deco-a" aria-hidden="true"></div>
+    <div class="auth-deco auth-deco-b" aria-hidden="true"></div>
+
+    <button class="icon-btn theme-toggle auth-theme-toggle" type="button" aria-label="切换深色模式">
+      <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+      </svg>
+      <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+      </svg>
+    </button>
+
+    <div class="auth-wrap">
+      <div class="auth-brand">
+        <div class="logo logo-lg" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12.5l5 5L20 6.5"></path>
+          </svg>
+        </div>
+        <h1>TodoList</h1>
+        <p>后端基础 · 第一轮作业<br>注册、登录后管理你的待办</p>
+        <ul class="auth-points">
+          <li>Cookie + Session 登录鉴权</li>
+          <li>待办增删改查与筛选分页</li>
+          <li>个人资料与密码管理</li>
+        </ul>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button id="tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="login-form">登录</button>
+          <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="register-form">注册</button>
+        </div>
+
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="form-alert" id="login-alert" role="alert" hidden></div>
+
+          <label class="field">
+            <span class="field-label">邮箱</span>
+            <input id="login-email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱地址" required>
+          </label>
+
+          <label class="field">
+            <span class="field-label">密码</span>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="8~72 位密码" required>
+          </label>
+
+          <button class="btn btn-primary btn-block" type="submit">登录</button>
+          <p class="auth-switch">还没有账号？<button type="button" class="link-btn" data-auth-tab="register">立即注册</button></p>
+        </form>
+
+        <form id="register-form" class="auth-form" novalidate hidden>
+          <div class="form-alert" id="register-alert" role="alert" hidden></div>
+
+          <label class="field">
+            <span class="field-label">昵称</span>
+            <input id="register-nickname" name="nickname" type="text" autocomplete="nickname" placeholder="1~64 个字符" maxlength="64" required>
+          </label>
+
+          <label class="field">
+            <span class="field-label">邮箱</span>
+            <input id="register-email" name="email" type="email" autocomplete="username" placeholder="请输入邮箱地址" required>
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">密码</span>
+              <input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="至少 8 位" minlength="8" required>
+            </label>
+            <label class="field">
+              <span class="field-label">确认密码</span>
+              <input id="register-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="再输入一次" minlength="8" required>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit">注册</button>
+          <p class="auth-switch">已有账号？<button type="button" class="link-btn" data-auth-tab="login">去登录</button></p>
+        </form>
+      </div>
+    </div>
+
+    <p class="auth-foot">前端只调用后端 HTTP 接口 · 数据保存在 MySQL</p>
+  </section>
+
+  <!-- ========== 应用主界面 ========== -->
+  <div id="app-screen" class="app-screen" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12.5l5 5L20 6.5"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <strong>TodoList</strong>
+            <span>后端基础作业演示</span>
+          </div>
+        </div>
+
+        <div class="topbar-user">
+          <div class="user-chip" title="当前登录用户">
+            <span class="avatar" id="user-avatar">?</span>
+            <span class="user-meta">
+              <strong id="user-name">未登录</strong>
+              <span id="user-email"></span>
+            </span>
+          </div>
+          <button class="icon-btn theme-toggle" type="button" aria-label="切换深色模式">
+            <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+            </svg>
+            <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+            </svg>
+          </button>
+          <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">退出登录</button>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="主导航">
+        <div class="main-nav-inner">
+          <button class="nav-btn is-active" type="button" data-view="todos">待办事项</button>
+          <button class="nav-btn" type="button" data-view="profile">个人资料</button>
+          <button class="nav-btn" type="button" data-view="password">修改密码</button>
+          <button class="nav-btn" type="button" data-view="about">作业说明</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+
+      <!-- 待办事项 -->
+      <section id="view-todos" class="view">
+        <div class="page-head">
+          <div>
+            <h2>待办事项</h2>
+            <p>支持状态筛选、关键词搜索、排序与分页；只显示你自己的数据。</p>
+          </div>
+          <button id="new-todo-btn" class="btn btn-primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+            新建待办
+          </button>
+        </div>
+
+        <div class="stats" id="stats">
+          <button class="stat is-active" type="button" data-status="all">
+            <span class="stat-label">全部</span>
+            <strong class="stat-value" id="stat-all">–</strong>
+          </button>
+          <button class="stat" type="button" data-status="active">
+            <span class="stat-label">进行中</span>
+            <strong class="stat-value" id="stat-active">–</strong>
+          </button>
+          <button class="stat" type="button" data-status="completed">
+            <span class="stat-label">已完成</span>
+            <strong class="stat-value" id="stat-completed">–</strong>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented" role="group" aria-label="按状态筛选">
+            <button class="seg is-active" type="button" data-status="all">全部</button>
+            <button class="seg" type="button" data-status="active">进行中</button>
+            <button class="seg" type="button" data-status="completed">已完成</button>
+          </div>
+
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+            <input id="search-input" type="search" placeholder="搜索标题或内容…" aria-label="搜索待办">
+          </div>
+
+          <label class="select-wrap">
+            <span class="sr-only">排序方式</span>
+            <select id="sort-select" aria-label="排序方式">
+              <option value="created_desc">最新创建</option>
+              <option value="created_asc">最早创建</option>
+              <option value="due_asc">截止时间</option>
+              <option value="title_asc">标题 A → Z</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="todo-list" class="todo-list" aria-live="polite"></div>
+
+        <div id="todo-empty" class="empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="3.5" width="16" height="17" rx="3"></rect>
+              <path d="M8.5 9h7M8.5 13h7M8.5 17h4"></path>
+            </svg>
+          </div>
+          <h3 id="empty-title">还没有待办</h3>
+          <p id="empty-desc">点击右上角「新建待办」开始记录第一件事。</p>
+        </div>
+
+        <div class="pager" id="pager" hidden>
+          <label class="select-wrap pager-size">
+            <span class="sr-only">每页条数</span>
+            <select id="page-size" aria-label="每页条数">
+              <option value="10">每页 10 条</option>
+              <option value="20">每页 20 条</option>
+              <option value="50">每页 50 条</option>
+            </select>
+          </label>
+          <div class="pager-main">
+            <span id="pager-info"></span>
+            <div class="pager-btns">
+              <button id="prev-page" class="btn btn-sm" type="button">上一页</button>
+              <button id="next-page" class="btn btn-sm" type="button">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 个人资料 -->
+      <section id="view-profile" class="view" hidden>
+        <div class="page-head">
+          <div>
+            <h2>个人资料</h2>
+            <p>查看并修改自己的昵称和邮箱；邮箱全局唯一。</p>
+          </div>
+        </div>
+
+        <div class="card profile-card">
+          <div class="profile-summary">
+            <span class="avatar avatar-lg" id="profile-avatar">?</span>
+            <div>
+              <strong id="profile-name">—</strong>
+              <p id="profile-email-text" class="muted">—</p>
+            </div>
+          </div>
+
+          <form id="profile-form" class="stack" novalidate>
+            <div class="form-alert" id="profile-alert" role="alert" hidden></div>
+
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">昵称</span>
+                <input id="profile-nickname" name="nickname" type="text" maxlength="64" required>
+              </label>
+              <label class="field">
+                <span class="field-label">邮箱</span>
+                <input id="profile-email" name="email" type="email" required>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">保存修改</button>
+              <span class="muted small">用户 ID：<span id="profile-id">—</span></span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 修改密码 -->
+      <section id="view-password" class="view" hidden>
+        <div class="page-head">
+          <div>
+            <h2>修改密码</h2>
+            <p>新密码 8~72 位；修改成功后所有登录会话都会失效，需要用新密码重新登录。</p>
+          </div>
+        </div>
+
+        <div class="card narrow-card">
+          <form id="password-form" class="stack" novalidate>
+            <div class="form-alert" id="password-alert" role="alert" hidden></div>
+
+            <label class="field">
+              <span class="field-label">原密码</span>
+              <input id="old-password" type="password" autocomplete="current-password" placeholder="当前密码" required>
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">新密码</span>
+                <input id="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位" required>
+              </label>
+              <label class="field">
+                <span class="field-label">确认新密码</span>
+                <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="再输入一次" required>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">修改密码</button>
+              <span class="muted small">修改后需要重新登录</span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 作业说明 -->
+      <section id="view-about" class="view" hidden>
+        <div class="page-head">
+          <div>
+            <h2>作业说明</h2>
+            <p>本轮「后端基础」的完成情况与接口一览，方便答辩时对照说明。</p>
+          </div>
+        </div>
+
+        <div class="about-grid">
+          <div class="card">
+            <h3>本轮要求对照</h3>
+            <ul class="checklist">
+              <li><span class="tick">✓</span><div><strong>数据库</strong>：MySQL 存储用户、待办与会话，建表脚本在 <code>docs/db/schema.sql</code>，应用重启后数据保留。</div></li>
+              <li><span class="tick">✓</span><div><strong>TodoList</strong>：创建、列表、详情、修改（含完成状态）、删除；非法参数与不存在的待办返回明确错误。</div></li>
+              <li><span class="tick">✓</span><div><strong>网页登录与鉴权</strong>：注册、登录、退出、查看与修改资料、修改密码；Cookie + Session 鉴权，未登录访问返回 401，用户之间数据隔离。</div></li>
+              <li><span class="tick">✓</span><div><strong>接口文档与调试</strong>：OpenAPI 与 Markdown 文档在 <code>docs/apifox/</code>，本页面可直接操作验证。</div></li>
+              <li><span class="tick">✓</span><div><strong>测试</strong>：后端自动化测试覆盖增删改查、鉴权与越权等场景（见项目测试）。</div></li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>接口一览</h3>
+            <div class="table-wrap">
+              <table class="api-table">
+                <thead><tr><th>方法</th><th>路径</th><th>说明</th><th>登录</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/register</code></td><td>注册</td><td>否</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/login</code></td><td>登录，返回 Set-Cookie</td><td>否</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/logout</code></td><td>退出登录</td><td>是</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/api/users/me</code></td><td>查询个人信息</td><td>是</td></tr>
+                  <tr><td><span class="method put">PUT</span></td><td><code>/api/users/me</code></td><td>修改昵称与邮箱</td><td>是</td></tr>
+                  <tr><td><span class="method put">PUT</span></td><td><code>/api/users/password</code></td><td>修改密码</td><td>是</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/api/todos</code></td><td>列表（筛选 / 搜索 / 排序 / 分页）</td><td>是</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/api/todos</code></td><td>创建待办</td><td>是</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/api/todos/{id}</code></td><td>待办详情</td><td>是</td></tr>
+                  <tr><td><span class="method put">PUT</span></td><td><code>/api/todos/{id}</code></td><td>全量更新待办</td><td>是</td></tr>
+                  <tr><td><span class="method delete">DELETE</span></td><td><code>/api/todos/{id}</code></td><td>删除待办</td><td>是</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>怎么运行</h3>
+            <ol class="steps">
+              <li>启动 MySQL，导入 <code>docs/db/schema.sql</code> 初始化数据库。</li>
+              <li>设置 <code>MYSQL_DSN</code> 后运行后端：<code>go run . -f etc/todolist-api.yaml</code>，监听 8888。</li>
+              <li>启动页面服务：<code>python web/serve.py</code>，它会把 <code>/api</code> 代理到 8888。</li>
+              <li>浏览器打开 <code>http://127.0.0.1:3000</code>，注册后即可使用。</li>
+            </ol>
+            <p class="muted small">Cookie 鉴权要求页面和接口同源，所以用 <code>web/serve.py</code> 做静态托管 + 反向代理；后端代码未做任何修改。</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="foot">
+      <span>TodoList · 后端基础第一轮</span>
+      <span>前端：原生 HTML / CSS / JavaScript</span>
+    </footer>
+  </div>
+
+  <!-- ========== 待办表单弹窗 ========== -->
+  <div id="todo-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="todo-modal-title">
+      <div class="modal-head">
+        <h3 id="todo-modal-title">新建待办</h3>
+        <button class="icon-btn" type="button" data-close="todo-modal" aria-label="关闭">×</button>
+      </div>
+
+      <form id="todo-form" class="stack" novalidate>
+        <div class="form-alert" id="todo-alert" role="alert" hidden></div>
+
+        <label class="field">
+          <span class="field-label">标题 <em>*</em></span>
+          <input id="todo-title" type="text" maxlength="255" placeholder="例如：完成接口文档" required>
+        </label>
+
+        <label class="field">
+          <span class="field-label">内容</span>
+          <textarea id="todo-content" rows="3" placeholder="补充说明（可选）"></textarea>
+        </label>
+
+        <label class="field">
+          <span class="field-label">截止时间</span>
+          <input id="todo-due" type="datetime-local">
+          <span class="field-hint">可选；留空表示不设置截止时间</span>
+        </label>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="todo-submit">保存</button>
+          <button class="btn" type="button" data-close="todo-modal">取消</button>
+          <span class="muted small" id="todo-mode-hint"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== 确认弹窗 ========== -->
+  <div id="confirm-modal" class="modal" hidden>
+    <div class="modal-card modal-small" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">删除待办</h3>
+      <p id="confirm-message" class="muted">确定要删除这条待办吗？删除后无法恢复。</p>
+      <div class="form-actions">
+        <button class="btn btn-danger" type="button" id="confirm-ok">删除</button>
+        <button class="btn" type="button" id="confirm-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
