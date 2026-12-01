@@ -26,7 +26,7 @@
   <div id="boot-screen" class="boot-screen">
     <div class="boot-spinner" aria-hidden="true"></div>
     <p>正在检查登录状态…</p>
-    <p class="boot-hint">若长时间停在这里，请确认已运行 <code>python web/serve.py</code>，并通过 <code>http://127.0.0.1:3000</code> 打开页面</p>
+    <p class="boot-hint">若长时间停在这里，请确认后端与页面服务已启动（本机 <code>python web/serve.py</code> 或 Docker Compose）</p>
   </div>
 
   <!-- 提示消息 -->
@@ -181,26 +181,11 @@
           </button>
         </div>
 
-        <div class="stats" id="stats">
-          <button class="stat is-active" type="button" data-status="all">
-            <span class="stat-label">全部</span>
-            <strong class="stat-value" id="stat-all">–</strong>
-          </button>
-          <button class="stat" type="button" data-status="active">
-            <span class="stat-label">进行中</span>
-            <strong class="stat-value" id="stat-active">–</strong>
-          </button>
-          <button class="stat" type="button" data-status="completed">
-            <span class="stat-label">已完成</span>
-            <strong class="stat-value" id="stat-completed">–</strong>
-          </button>
-        </div>
-
         <div class="toolbar">
           <div class="segmented" role="group" aria-label="按状态筛选">
-            <button class="seg is-active" type="button" data-status="all">全部</button>
-            <button class="seg" type="button" data-status="active">进行中</button>
-            <button class="seg" type="button" data-status="completed">已完成</button>
+            <button class="seg is-active" type="button" data-status="all">全部 <span class="seg-count" id="stat-all">–</span></button>
+            <button class="seg" type="button" data-status="active">进行中 <span class="seg-count" id="stat-active">–</span></button>
+            <button class="seg" type="button" data-status="completed">已完成 <span class="seg-count" id="stat-completed">–</span></button>
           </div>
 
           <div class="search">
@@ -357,7 +342,7 @@
                 <tbody>
                   <tr><td><span class="method post">POST</span></td><td><code>/api/auth/register</code></td><td>注册</td><td>否</td></tr>
                   <tr><td><span class="method post">POST</span></td><td><code>/api/auth/login</code></td><td>登录，返回 Set-Cookie</td><td>否</td></tr>
-                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/logout</code></td><td>退出登录</td><td>是</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/logout</code></td><td>退出登录（清除会话）</td><td>幂等</td></tr>
                   <tr><td><span class="method get">GET</span></td><td><code>/api/users/me</code></td><td>查询个人信息</td><td>是</td></tr>
                   <tr><td><span class="method put">PUT</span></td><td><code>/api/users/me</code></td><td>修改昵称与邮箱</td><td>是</td></tr>
                   <tr><td><span class="method put">PUT</span></td><td><code>/api/users/password</code></td><td>修改密码</td><td>是</td></tr>

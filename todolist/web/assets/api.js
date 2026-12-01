@@ -23,7 +23,10 @@ const STATUS_FALLBACK = {
   502: '无法连接后端服务',
 };
 
-export async function request(path, { method = 'GET', body, timeout = DEFAULT_TIMEOUT } = {}) {
+export async function request(
+  path,
+  { method = 'GET', body, timeout = DEFAULT_TIMEOUT, silent401 = false } = {},
+) {
   const init = {
     method,
     credentials: 'same-origin',
@@ -33,7 +36,7 @@ export async function request(path, { method = 'GET', body, timeout = DEFAULT_TI
     init.headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
   }
-  if (timeout > 0 && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+  if (timeout > 0 && AbortSignal?.timeout) {
     init.signal = AbortSignal.timeout(timeout);
   }
 
@@ -41,10 +44,11 @@ export async function request(path, { method = 'GET', body, timeout = DEFAULT_TI
   try {
     response = await fetch(path, init);
   } catch (err) {
-    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw new ApiError(0, '请求超时，请稍后重试');
-    }
-    throw new ApiError(0, '无法连接服务，请确认后端和页面服务已启动');
+    const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    throw new ApiError(
+      0,
+      isTimeout ? '请求超时，请稍后重试' : '无法连接服务，请确认后端和页面服务已启动',
+    );
   }
 
   const text = await response.text();
@@ -58,11 +62,12 @@ export async function request(path, { method = 'GET', body, timeout = DEFAULT_TI
   }
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && !silent401) {
       window.dispatchEvent(new CustomEvent('session-expired'));
     }
     const message =
-      (data && (data.error || data.message)) ||
+      data?.error ||
+      data?.message ||
       STATUS_FALLBACK[response.status] ||
       `请求失败（HTTP ${response.status}）`;
     throw new ApiError(response.status, message);
@@ -71,13 +76,13 @@ export async function request(path, { method = 'GET', body, timeout = DEFAULT_TI
   return data;
 }
 
-function toQuery(params) {
+function toQuery(params = {}) {
   const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
+  for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== '') {
       query.set(key, String(value));
     }
-  });
+  }
   const text = query.toString();
   return text ? `?${text}` : '';
 }
@@ -85,9 +90,9 @@ function toQuery(params) {
 export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: payload }),
-  logout: () => request('/api/auth/logout', { method: 'POST' }),
+  logout: () => request('/api/auth/logout', { method: 'POST', silent401: true }),
 
-  me: () => request('/api/users/me'),
+  me: () => request('/api/users/me', { silent401: true }),
   updateMe: (payload) => request('/api/users/me', { method: 'PUT', body: payload }),
   changePassword: (payload) => request('/api/users/password', { method: 'PUT', body: payload }),
 

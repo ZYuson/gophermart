@@ -10,18 +10,35 @@ import { api, ApiError } from './api.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
+const DEFAULT_FILTERS = () => ({
+  status: 'all',
+  keyword: '',
+  sort: 'created_desc',
+  page: 1,
+  pageSize: 10,
+});
+
 const state = {
   user: null,
-  authTab: 'login',
   view: 'todos',
-  filters: { status: 'all', keyword: '', sort: 'created_desc', page: 1, pageSize: 10 },
+  filters: DEFAULT_FILTERS(),
   list: { items: [], total: 0, page: 1, pageSize: 10 },
+  statsDirty: true,
   editing: null,
 };
 
 let listRequestId = 0;
 let searchTimer = 0;
-let suppressExpiredEvent = false;
+
+const utf8Encoder = new TextEncoder();
+const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -33,22 +50,17 @@ function escapeHtml(value) {
 }
 
 function firstChar(value) {
-  const chars = Array.from(String(value ?? '').trim());
-  return chars[0] || '?';
+  return Array.from(String(value ?? '').trim())[0] || '?';
+}
+
+function runeLength(value) {
+  return Array.from(value).length;
 }
 
 function formatDateTime(iso) {
   if (!iso) return '未设置';
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? '—' : dateFormatter.format(date);
 }
 
 function isoToLocalInput(iso) {
@@ -62,8 +74,7 @@ function isoToLocalInput(iso) {
 function localInputToIso(value) {
   if (!value) return '';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 function isOverdue(todo) {
@@ -71,6 +82,8 @@ function isOverdue(todo) {
   const time = new Date(todo.due_at).getTime();
   return !Number.isNaN(time) && time < Date.now();
 }
+
+/* ============================== 提示与表单辅助 ============================== */
 
 function toast(message, type = 'info') {
   const root = $('#toast-root');
@@ -115,54 +128,98 @@ async function withBusy(button, busyText, task) {
   }
 }
 
+/**
+ * 统一绑定表单：自动阻止默认提交、输入时清空错误、按钮防重入、捕获并展示非 401 错误。
+ */
+function bindForm(selector, busyText, handler) {
+  const form = $(selector);
+  const alert = $('.form-alert', form);
+  const submitBtn = $('button[type="submit"]', form);
+
+  form.addEventListener('input', () => clearAlert(alert));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearAlert(alert);
+    try {
+      await withBusy(submitBtn, busyText, () => handler(form));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return;
+      showAlert(alert, err?.message || '操作失败，请重试');
+    }
+  });
+}
+
+/* ============================== 字段校验（对齐后端规则） ============================== */
+
+function requireNickname(raw) {
+  const nickname = raw.trim();
+  const len = runeLength(nickname);
+  if (len < 1 || len > 64) {
+    throw new Error('昵称长度需要在 1~64 个字符之间');
+  }
+  return nickname;
+}
+
+function requireEmail(raw, emptyMessage = '请输入邮箱') {
+  const email = raw.trim();
+  if (!email) throw new Error(emptyMessage);
+  return email;
+}
+
+function requirePassword(password, confirm, label = '密码') {
+  if (password.length < 8 || utf8Encoder.encode(password).length > 72) {
+    throw new Error(`${label}长度需要在 8~72 位之间`);
+  }
+  if (confirm !== undefined && password !== confirm) {
+    throw new Error(`两次输入的${label}不一致`);
+  }
+  return password;
+}
+
+function requireTitle(raw) {
+  const title = raw.trim();
+  const len = runeLength(title);
+  if (len < 1 || len > 255) {
+    throw new Error(len === 0 ? '标题不能为空' : '标题长度需要在 1~255 个字符之间');
+  }
+  return title;
+}
+
 /* ============================== 主题 ============================== */
 
 const THEME_KEY = 'todolist-theme';
 const themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
-function savedTheme() {
-  try {
-    const value = localStorage.getItem(THEME_KEY);
-    return value === 'dark' || value === 'light' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function currentTheme() {
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
-}
-
 function applyTheme(theme, { persist = true } = {}) {
-  const next = theme === 'dark' ? 'dark' : 'light';
+  const isDark = theme === 'dark';
+  const next = isDark ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
   if (persist) {
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {
-      // 隐私模式下 localStorage 可能不可用，忽略即可
+      // 隐私模式下 localStorage 可能不可用
     }
   }
-  updateThemeButtons();
-}
-
-function updateThemeButtons() {
-  const dark = currentTheme() === 'dark';
-  $$('.theme-toggle').forEach((button) => {
-    const label = dark ? '切换到浅色模式' : '切换到深色模式';
-    button.setAttribute('aria-label', label);
-    button.setAttribute('aria-pressed', String(dark));
-    button.title = label;
+  const label = isDark ? '切换到浅色模式' : '切换到深色模式';
+  $$('.theme-toggle').forEach((btn) => {
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', String(isDark));
+    btn.title = label;
   });
 }
 
 function toggleTheme() {
-  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+  const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
 }
 
-// 用户没手动选过主题时，跟随系统设置变化
 themeMedia.addEventListener?.('change', (event) => {
-  if (savedTheme()) return;
+  try {
+    if (localStorage.getItem(THEME_KEY)) return;
+  } catch {
+    // ignore
+  }
   applyTheme(event.matches ? 'dark' : 'light', { persist: false });
 });
 
@@ -179,9 +236,14 @@ function closeModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
   modal.hidden = true;
-  if ($('#todo-modal')?.hidden !== false && $('#confirm-modal')?.hidden !== false) {
+  if ($('#todo-modal').hidden && $('#confirm-modal').hidden) {
     document.body.style.overflow = '';
   }
+}
+
+function closeTodoModal() {
+  state.editing = null;
+  closeModal('todo-modal');
 }
 
 function confirmDialog({ title, message, okText = '确定', danger = false }) {
@@ -189,6 +251,8 @@ function confirmDialog({ title, message, okText = '确定', danger = false }) {
     const modal = $('#confirm-modal');
     const okButton = $('#confirm-ok');
     const cancelButton = $('#confirm-cancel');
+    const ac = new AbortController();
+    const { signal } = ac;
 
     $('#confirm-title').textContent = title;
     $('#confirm-message').textContent = message;
@@ -196,52 +260,26 @@ function confirmDialog({ title, message, okText = '确定', danger = false }) {
     okButton.classList.toggle('btn-danger', danger);
     okButton.classList.toggle('btn-primary', !danger);
 
-    const finish = (value) => {
-      modal.hidden = true;
-      document.body.style.overflow = '';
-      okButton.removeEventListener('click', onOk);
-      cancelButton.removeEventListener('click', onCancel);
-      modal.removeEventListener('click', onBackdrop);
-      document.removeEventListener('keydown', onKey);
-      resolve(value);
-    };
-    const onOk = () => finish(true);
-    const onCancel = () => finish(false);
-    const onBackdrop = (event) => {
-      if (event.target === modal) finish(false);
-    };
-    const onKey = (event) => {
-      if (event.key === 'Escape') finish(false);
+    const finish = (confirmed) => {
+      ac.abort();
+      closeModal('confirm-modal');
+      resolve(confirmed);
     };
 
-    okButton.addEventListener('click', onOk);
-    cancelButton.addEventListener('click', onCancel);
-    modal.addEventListener('click', onBackdrop);
-    document.addEventListener('keydown', onKey);
+    okButton.addEventListener('click', () => finish(true), { signal });
+    cancelButton.addEventListener('click', () => finish(false), { signal });
+    modal.addEventListener('click', (e) => e.target === modal && finish(false), { signal });
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && finish(false), { signal });
 
     openModal('confirm-modal');
     okButton.focus();
   });
 }
 
-/* ============================== 登录 / 注册 ============================== */
-
-function showAuth(tab = 'login', message = '') {
-  state.user = null;
-  $('#app-screen').hidden = true;
-  $('#auth-screen').hidden = false;
-  $('#boot-screen').hidden = true;
-  switchAuthTab(tab);
-  if (message) {
-    const alert = tab === 'register' ? $('#register-alert') : $('#login-alert');
-    showAlert(alert, message);
-  }
-}
+/* ============================== 登录 / 注册 / 会话生命周期 ============================== */
 
 function switchAuthTab(tab) {
-  state.authTab = tab === 'register' ? 'register' : 'login';
-  const isLogin = state.authTab === 'login';
-
+  const isLogin = tab !== 'register';
   $('#tab-login').classList.toggle('is-active', isLogin);
   $('#tab-register').classList.toggle('is-active', !isLogin);
   $('#tab-login').setAttribute('aria-selected', String(isLogin));
@@ -253,26 +291,33 @@ function switchAuthTab(tab) {
   clearAlert($('#register-alert'));
 
   const target = isLogin ? $('#login-email') : $('#register-nickname');
-  if (target) setTimeout(() => target.focus({ preventScroll: true }), 30);
+  setTimeout(() => target?.focus({ preventScroll: true }), 30);
+}
+
+function showAuth(tab = 'login', message = '') {
+  state.user = null;
+  $('#app-screen').hidden = true;
+  $('#auth-screen').hidden = false;
+  $('#boot-screen').hidden = true;
+  switchAuthTab(tab);
+  if (message) {
+    showAlert(tab === 'register' ? $('#register-alert') : $('#login-alert'), message);
+  }
 }
 
 function enterApp(user) {
   state.user = user;
   state.view = 'todos';
-  state.filters = { status: 'all', keyword: '', sort: 'created_desc', page: 1, pageSize: 10 };
+  state.filters = DEFAULT_FILTERS();
   state.list = { items: [], total: 0, page: 1, pageSize: 10 };
+  state.statsDirty = true;
 
   $('#search-input').value = '';
-  $('#sort-select').value = 'created_desc';
-  $('#page-size').value = '10';
   syncFiltersUI();
   $('#todo-list').innerHTML = '';
   $('#todo-empty').hidden = true;
   $('#pager').hidden = true;
-  [['#stat-all'], ['#stat-active'], ['#stat-completed']].forEach(([sel]) => {
-    const el = $(sel);
-    if (el) el.textContent = '–';
-  });
+  renderStats({ all: '–', active: '–', completed: '–' });
 
   renderUserChip();
   $('#auth-screen').hidden = true;
@@ -282,120 +327,79 @@ function enterApp(user) {
 }
 
 function leaveApp() {
+  listRequestId += 1;
+  clearTimeout(searchTimer);
   state.user = null;
+  state.editing = null;
   state.list = { items: [], total: 0, page: 1, pageSize: 10 };
   $('#app-screen').hidden = true;
   $('#auth-screen').hidden = false;
-  ['todo-modal', 'confirm-modal'].forEach((id) => {
-    const modal = document.getElementById(id);
-    if (modal) modal.hidden = true;
-  });
-  document.body.style.overflow = '';
+  closeModal('todo-modal');
+  closeModal('confirm-modal');
 }
 
 function renderUserChip() {
-  const user = state.user;
-  if (!user) return;
-  $('#user-avatar').textContent = firstChar(user.nickname);
-  $('#user-name').textContent = user.nickname;
-  $('#user-email').textContent = user.email;
+  if (!state.user) return;
+  $('#user-avatar').textContent = firstChar(state.user.nickname);
+  $('#user-name').textContent = state.user.nickname;
+  $('#user-email').textContent = state.user.email;
 }
 
 function handleSessionExpired() {
-  if (suppressExpiredEvent || !state.user) return;
-  suppressExpiredEvent = true;
+  if (!state.user) return;
   leaveApp();
   showAuth('login', '登录已失效，请重新登录');
   toast('登录已失效，请重新登录', 'error');
-  suppressExpiredEvent = false;
 }
 
-function handleLogin(event) {
-  event.preventDefault();
-  const alert = $('#login-alert');
-  clearAlert(alert);
-
+async function submitLogin() {
   const email = $('#login-email').value.trim();
   const password = $('#login-password').value;
   if (!email || !password) {
-    showAlert(alert, '请输入邮箱和密码');
-    return;
+    throw new Error('请输入邮箱和密码');
   }
-
-  withBusy($('#login-form button[type="submit"]'), '登录中…', async () => {
-    const data = await api.login({ email, password });
-    $('#login-password').value = '';
-    enterApp(data.user);
-    toast(`欢迎回来，${data.user.nickname}`, 'success');
-  }).catch((err) => {
-    showAlert(alert, err.message || '登录失败，请重试');
-  });
+  const data = await api.login({ email, password });
+  $('#login-password').value = '';
+  enterApp(data.user);
+  toast(`欢迎回来，${data.user.nickname}`, 'success');
 }
 
-function handleRegister(event) {
-  event.preventDefault();
-  const alert = $('#register-alert');
-  clearAlert(alert);
+async function submitRegister() {
+  const nickname = requireNickname($('#register-nickname').value);
+  const email = requireEmail($('#register-email').value);
+  const password = requirePassword(
+    $('#register-password').value,
+    $('#register-confirm').value,
+  );
 
-  const nickname = $('#register-nickname').value.trim();
-  const email = $('#register-email').value.trim();
-  const password = $('#register-password').value;
-  const confirm = $('#register-confirm').value;
-
-  if (!nickname || Array.from(nickname).length > 64) {
-    showAlert(alert, '昵称长度需要在 1~64 个字符之间');
-    return;
-  }
-  if (!email) {
-    showAlert(alert, '请输入邮箱');
-    return;
-  }
-  if (password.length < 8 || password.length > 72) {
-    showAlert(alert, '密码长度需要在 8~72 位之间');
-    return;
-  }
-  if (password !== confirm) {
-    showAlert(alert, '两次输入的密码不一致');
-    return;
-  }
-
-  withBusy($('#register-form button[type="submit"]'), '注册中…', async () => {
-    await api.register({ email, password, nickname });
-    $('#register-password').value = '';
-    $('#register-confirm').value = '';
-    $('#register-nickname').value = '';
-    $('#login-email').value = email;
-    switchAuthTab('login');
-    toast('注册成功，请使用新账号登录', 'success');
-    setTimeout(() => $('#login-password').focus({ preventScroll: true }), 60);
-  }).catch((err) => {
-    showAlert(alert, err.message || '注册失败，请重试');
-  });
+  await api.register({ email, password, nickname });
+  $('#register-password').value = '';
+  $('#register-confirm').value = '';
+  $('#register-nickname').value = '';
+  $('#login-email').value = email;
+  switchAuthTab('login');
+  toast('注册成功，请使用新账号登录', 'success');
+  setTimeout(() => $('#login-password').focus({ preventScroll: true }), 60);
 }
 
 async function handleLogout() {
-  suppressExpiredEvent = true;
   try {
     await api.logout();
   } catch {
     // 退出时无论后端是否成功，都回到登录页
-  } finally {
-    suppressExpiredEvent = false;
-    leaveApp();
-    showAuth('login');
-    toast('已退出登录');
   }
+  leaveApp();
+  showAuth('login');
+  toast('已退出登录');
 }
 
 /* ============================== 视图切换 ============================== */
 
 function switchView(view) {
   state.view = view;
-  $$('.nav-btn').forEach((button) => {
-    button.classList.toggle('is-active', button.dataset.view === view);
-  });
-  $$('.view').forEach((section) => {
-    section.hidden = section.id !== `view-${view}`;
+  $$('.nav-btn').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.view === view));
+  $$('.view').forEach((sec) => {
+    sec.hidden = sec.id !== `view-${view}`;
   });
 
   if (view === 'todos') {
@@ -403,34 +407,25 @@ function switchView(view) {
   } else if (view === 'profile') {
     fillProfile();
   } else if (view === 'password') {
-    resetPasswordForm();
+    $('#password-form').reset();
+    clearAlert($('#password-alert'));
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ============================== 待办列表 ============================== */
-
-function setListLoading() {
-  $('#todo-empty').hidden = true;
-  $('#pager').hidden = true;
-  $('#todo-list').innerHTML = Array.from({ length: 3 }, () => '<div class="skeleton"></div>').join('');
-}
-
-function setListError(message) {
-  $('#todo-empty').hidden = true;
-  $('#pager').hidden = true;
-  const box = document.createElement('div');
-  box.className = 'list-state is-error';
-  box.textContent = `加载失败：${message}`;
-  $('#todo-list').replaceChildren(box);
-}
+/* ============================== 待办列表与统计 ============================== */
 
 function syncFiltersUI() {
-  const status = state.filters.status;
-  $$('.seg').forEach((button) => button.classList.toggle('is-active', button.dataset.status === status));
-  $$('.stat').forEach((button) => button.classList.toggle('is-active', button.dataset.status === status));
-  $('#sort-select').value = state.filters.sort;
-  $('#page-size').value = String(state.filters.pageSize);
+  const { status, sort, pageSize } = state.filters;
+  $$('.seg').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.status === status));
+  $('#sort-select').value = sort;
+  $('#page-size').value = String(pageSize);
+}
+
+function renderStats({ all, active, completed }) {
+  $('#stat-all').textContent = String(all);
+  $('#stat-active').textContent = String(active);
+  $('#stat-completed').textContent = String(completed);
 }
 
 function setStatus(status) {
@@ -444,116 +439,146 @@ function setStatus(status) {
 async function loadTodos() {
   if (!state.user) return;
   const requestId = ++listRequestId;
-  const filters = state.filters;
+  const filters = { ...state.filters, keyword: state.filters.keyword.trim() };
 
-  setListLoading();
+  $('#todo-empty').hidden = true;
+  $('#pager').hidden = true;
+  $('#todo-list').innerHTML = '<div class="skeleton"></div>'.repeat(3);
+
   try {
     const data = await api.listTodos({
       status: filters.status,
-      keyword: filters.keyword.trim(),
+      keyword: filters.keyword,
       sort: filters.sort,
       page: filters.page,
       page_size: filters.pageSize,
     });
-    if (requestId !== listRequestId) return;
+    if (requestId !== listRequestId || !state.user) return;
 
     const items = Array.isArray(data?.items) ? data.items : [];
-    state.list = {
-      items,
-      total: Number(data?.total) || 0,
-      page: Number(data?.page) || filters.page,
-      pageSize: Number(data?.page_size) || filters.pageSize,
-    };
+    const total = Number(data?.total) || 0;
+    const pageSize = Number(data?.page_size) || filters.pageSize;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-    const totalPages = Math.max(1, Math.ceil(state.list.total / state.list.pageSize));
-    if (filters.page > totalPages) {
-      filters.page = totalPages;
+    if (state.filters.page > totalPages) {
+      state.filters.page = totalPages;
       return loadTodos();
     }
 
+    state.list = {
+      items,
+      total,
+      page: Number(data?.page) || filters.page,
+      pageSize,
+    };
+
     renderTodos();
-    loadStats();
+    if (state.statsDirty) {
+      refreshStats(requestId, filters, total);
+    }
   } catch (err) {
-    if (requestId !== listRequestId) return;
+    if (requestId !== listRequestId || !state.user) return;
     if (err instanceof ApiError && err.status === 401) return;
-    setListError(err.message || '未知错误');
+    const box = document.createElement('div');
+    box.className = 'list-state is-error';
+    box.textContent = `加载失败：${err.message || '未知错误'}`;
+    $('#todo-list').replaceChildren(box);
   }
 }
 
-async function loadStats() {
-  const jobs = ['all', 'active', 'completed'].map((status) =>
-    api
-      .listTodos({ status, page: 1, page_size: 1 })
-      .then((data) => ({ status, total: Number(data?.total) || 0 }))
-      .catch(() => null),
-  );
-  const results = await Promise.all(jobs);
-  results.forEach((result) => {
-    if (!result) return;
-    const el = $(`#stat-${result.status}`);
-    if (el) el.textContent = String(result.total);
-  });
+/**
+ * 仅在新增、删除、勾选或刚登录时刷新统计，利用 all = active + completed 最小化请求数：
+ * 无搜索词时复用本次列表返回的 total，仅需额外发 1 个请求；有搜索词时发 2 个请求。
+ */
+async function refreshStats(requestId, filters, currentTotal) {
+  state.statsDirty = false;
+  const countOf = (status) =>
+    api.listTodos({ status, page: 1, page_size: 1 }).then((d) => Number(d?.total) || 0);
+
+  try {
+    let all = 0;
+    let active = 0;
+    let completed = 0;
+
+    if (!filters.keyword) {
+      if (filters.status === 'all') {
+        all = currentTotal;
+        completed = await countOf('completed');
+        active = Math.max(0, all - completed);
+      } else if (filters.status === 'active') {
+        active = currentTotal;
+        completed = await countOf('completed');
+        all = active + completed;
+      } else {
+        completed = currentTotal;
+        active = await countOf('active');
+        all = active + completed;
+      }
+    } else {
+      [all, completed] = await Promise.all([countOf('all'), countOf('completed')]);
+      active = Math.max(0, all - completed);
+    }
+
+    if (requestId !== listRequestId || !state.user) return;
+    renderStats({ all, active, completed });
+  } catch {
+    state.statsDirty = true;
+  }
 }
 
 function renderTodos() {
-  const listElement = $('#todo-list');
-  const emptyElement = $('#todo-empty');
-  const items = state.list.items;
+  const listEl = $('#todo-list');
+  const emptyEl = $('#todo-empty');
+  const { items } = state.list;
 
   if (items.length === 0) {
-    listElement.innerHTML = '';
-    emptyElement.hidden = false;
+    listEl.innerHTML = '';
+    emptyEl.hidden = false;
     renderEmptyCopy();
     updatePager();
     return;
   }
 
-  emptyElement.hidden = true;
-  listElement.innerHTML = items.map(renderTodoItem).join('');
+  emptyEl.hidden = true;
+  listEl.innerHTML = items.map(renderTodoItem).join('');
   updatePager();
 }
 
 function renderEmptyCopy() {
-  const title = $('#empty-title');
-  const desc = $('#empty-desc');
-  if (state.filters.keyword.trim()) {
-    title.textContent = '没有匹配的待办';
-    desc.textContent = `没有找到包含「${state.filters.keyword.trim()}」的待办，换个关键词试试。`;
-    return;
-  }
-  if (state.filters.status === 'active') {
-    title.textContent = '没有进行中的待办';
-    desc.textContent = '所有待办都完成了，点击右上角新建一条吧。';
-    return;
-  }
-  if (state.filters.status === 'completed') {
-    title.textContent = '还没有已完成的待办';
-    desc.textContent = '勾选待办左侧的复选框即可标记完成。';
-    return;
-  }
-  title.textContent = '还没有待办';
-  desc.textContent = '点击右上角「新建待办」开始记录第一件事。';
+  const keyword = state.filters.keyword.trim();
+  const copy = keyword
+    ? ['没有匹配的待办', `没有找到包含「${keyword}」的待办，换个关键词试试。`]
+    : state.filters.status === 'active'
+      ? ['没有进行中的待办', '所有待办都完成了，点击右上角新建一条吧。']
+      : state.filters.status === 'completed'
+        ? ['还没有已完成的待办', '勾选待办左侧的复选框即可标记完成。']
+        : ['还没有待办', '点击右上角「新建待办」开始记录第一件事。'];
+
+  $('#empty-title').textContent = copy[0];
+  $('#empty-desc').textContent = copy[1];
 }
 
 function renderTodoItem(todo) {
   const overdue = isOverdue(todo);
+  const checkLabel = todo.completed ? '标记为未完成' : '标记为已完成';
   const dueText = todo.due_at
     ? `<span class="${overdue ? 'overdue-text' : ''}">截止 ${escapeHtml(formatDateTime(todo.due_at))}${overdue ? ' · 已逾期' : ''}</span>`
     : '<span>无截止时间</span>';
 
-  const badges = [];
-  if (todo.completed) badges.push('<span class="badge badge-done">已完成</span>');
-  if (overdue) badges.push('<span class="badge badge-overdue">已逾期</span>');
+  const badges = [
+    todo.completed ? '<span class="badge badge-done">已完成</span>' : '',
+    overdue ? '<span class="badge badge-overdue">已逾期</span>' : '',
+  ].join('');
 
   return `
     <article class="todo${todo.completed ? ' is-completed' : ''}" data-id="${todo.id}">
-      <label class="todo-check" title="${todo.completed ? '标记为未完成' : '标记为已完成'}">
-        <input type="checkbox" data-action="toggle" ${todo.completed ? 'checked' : ''} aria-label="${todo.completed ? '标记为未完成' : '标记为已完成'}">
+      <label class="todo-check" title="${checkLabel}">
+        <input type="checkbox" data-action="toggle" ${todo.completed ? 'checked' : ''} aria-label="${checkLabel}">
       </label>
       <div class="todo-body">
         <div class="todo-title-row">
           <h3 class="todo-title">${escapeHtml(todo.title)}</h3>
-          ${badges.join('')}
+          ${badges}
         </div>
         ${todo.content ? `<p class="todo-content">${escapeHtml(todo.content)}</p>` : ''}
         <div class="todo-meta">
@@ -572,23 +597,27 @@ function renderTodoItem(todo) {
 
 function updatePager() {
   const pager = $('#pager');
-  const total = state.list.total;
+  const { total, page, pageSize } = state.list;
   if (total === 0) {
     pager.hidden = true;
     return;
   }
-  const totalPages = Math.max(1, Math.ceil(total / state.list.pageSize));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   pager.hidden = false;
-  $('#pager-info').textContent = `共 ${total} 条 · 第 ${state.list.page} / ${totalPages} 页`;
-  $('#prev-page').disabled = state.list.page <= 1;
-  $('#next-page').disabled = state.list.page >= totalPages;
+  $('#pager-info').textContent = `共 ${total} 条 · 第 ${page} / ${totalPages} 页`;
+  $('#prev-page').disabled = page <= 1;
+  $('#next-page').disabled = page >= totalPages;
   $('#page-size').value = String(state.filters.pageSize);
 }
 
-/* ============================== 待办操作 ============================== */
+/* ============================== 待办增删改 ============================== */
 
-function openTodoModal(todo) {
-  state.editing = todo || null;
+function findTodo(id) {
+  return state.list.items.find((item) => String(item.id) === String(id));
+}
+
+function openTodoModal(todo = null) {
+  state.editing = todo;
   clearAlert($('#todo-alert'));
 
   $('#todo-modal-title').textContent = todo ? '编辑待办' : '新建待办';
@@ -602,53 +631,34 @@ function openTodoModal(todo) {
   setTimeout(() => $('#todo-title').focus({ preventScroll: true }), 30);
 }
 
-async function handleTodoSubmit(event) {
-  event.preventDefault();
-  const alert = $('#todo-alert');
-  clearAlert(alert);
-
-  const title = $('#todo-title').value.trim();
+async function submitTodo() {
+  const title = requireTitle($('#todo-title').value);
   const content = $('#todo-content').value;
   const dueAt = localInputToIso($('#todo-due').value);
 
-  if (!title) {
-    showAlert(alert, '标题不能为空');
-    return;
-  }
-  if (Array.from(title).length > 255) {
-    showAlert(alert, '标题长度需要在 1~255 个字符之间');
-    return;
+  if (state.editing) {
+    await api.updateTodo(state.editing.id, {
+      title,
+      content,
+      completed: state.editing.completed,
+      due_at: dueAt,
+    });
+    toast('待办已更新', 'success');
+  } else {
+    await api.createTodo({ title, content, due_at: dueAt });
+    state.filters.page = 1;
+    state.statsDirty = true;
+    toast('待办已创建', 'success');
   }
 
-  try {
-    await withBusy($('#todo-submit'), '保存中…', async () => {
-      if (state.editing) {
-        await api.updateTodo(state.editing.id, {
-          title,
-          content,
-          completed: state.editing.completed,
-          due_at: dueAt,
-        });
-        toast('待办已更新', 'success');
-      } else {
-        await api.createTodo({ title, content, due_at: dueAt });
-        toast('待办已创建', 'success');
-        state.filters.page = 1;
-      }
-    });
-    closeModal('todo-modal');
-    state.editing = null;
-    loadTodos();
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    showAlert(alert, err.message || '保存失败，请重试');
-  }
+  closeTodoModal();
+  loadTodos();
 }
 
 async function toggleTodo(id, completed) {
-  const todo = state.list.items.find((item) => String(item.id) === String(id));
+  const todo = findTodo(id);
   if (!todo) return;
-  const checkbox = document.querySelector(`.todo[data-id="${id}"] input[data-action="toggle"]`);
+  const checkbox = $(`.todo[data-id="${id}"] input[data-action="toggle"]`);
   if (checkbox) checkbox.disabled = true;
 
   try {
@@ -658,6 +668,7 @@ async function toggleTodo(id, completed) {
       completed,
       due_at: todo.due_at || '',
     });
+    state.statsDirty = true;
     toast(completed ? '已标记为完成' : '已标记为未完成', 'success');
     loadTodos();
   } catch (err) {
@@ -671,7 +682,7 @@ async function toggleTodo(id, completed) {
 }
 
 async function removeTodo(id) {
-  const todo = state.list.items.find((item) => String(item.id) === String(id));
+  const todo = findTodo(id);
   if (!todo) return;
 
   const confirmed = await confirmDialog({
@@ -684,6 +695,7 @@ async function removeTodo(id) {
 
   try {
     await api.deleteTodo(todo.id);
+    state.statsDirty = true;
     toast('待办已删除', 'success');
     loadTodos();
   } catch (err) {
@@ -693,10 +705,10 @@ async function removeTodo(id) {
   }
 }
 
-/* ============================== 个人资料 ============================== */
+/* ============================== 个人资料与修改密码 ============================== */
 
 function fillProfile() {
-  const user = state.user;
+  const { user } = state;
   if (!user) return;
   $('#profile-avatar').textContent = firstChar(user.nickname);
   $('#profile-name').textContent = user.nickname;
@@ -707,131 +719,81 @@ function fillProfile() {
   clearAlert($('#profile-alert'));
 }
 
-async function handleProfileSubmit(event) {
-  event.preventDefault();
-  const alert = $('#profile-alert');
-  clearAlert(alert);
+async function submitProfile() {
+  const nickname = requireNickname($('#profile-nickname').value);
+  const email = requireEmail($('#profile-email').value, '邮箱不能为空');
+  const updated = await api.updateMe({ nickname, email });
 
-  const nickname = $('#profile-nickname').value.trim();
-  const email = $('#profile-email').value.trim();
-
-  if (!nickname || Array.from(nickname).length > 64) {
-    showAlert(alert, '昵称长度需要在 1~64 个字符之间');
-    return;
-  }
-  if (!email) {
-    showAlert(alert, '邮箱不能为空');
-    return;
-  }
-
-  try {
-    const updated = await withBusy($('#profile-form button[type="submit"]'), '保存中…', () =>
-      api.updateMe({ nickname, email }),
-    );
-    state.user = { ...state.user, ...updated };
-    renderUserChip();
-    fillProfile();
-    toast('个人资料已保存', 'success');
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    showAlert(alert, err.message || '保存失败，请重试');
-  }
+  state.user = { ...state.user, ...updated };
+  renderUserChip();
+  fillProfile();
+  toast('个人资料已保存', 'success');
 }
 
-/* ============================== 修改密码 ============================== */
-
-function resetPasswordForm() {
-  $('#old-password').value = '';
-  $('#new-password').value = '';
-  $('#confirm-password').value = '';
-  clearAlert($('#password-alert'));
-}
-
-async function handlePasswordSubmit(event) {
-  event.preventDefault();
-  const alert = $('#password-alert');
-  clearAlert(alert);
-
+async function submitPassword() {
   const oldPassword = $('#old-password').value;
-  const newPassword = $('#new-password').value;
-  const confirmPassword = $('#confirm-password').value;
-
   if (!oldPassword) {
-    showAlert(alert, '请输入原密码');
-    return;
+    throw new Error('请输入原密码');
   }
-  if (newPassword.length < 8 || newPassword.length > 72) {
-    showAlert(alert, '新密码长度需要在 8~72 位之间');
-    return;
-  }
-  if (newPassword !== confirmPassword) {
-    showAlert(alert, '两次输入的新密码不一致');
-    return;
-  }
+  const newPassword = requirePassword(
+    $('#new-password').value,
+    $('#confirm-password').value,
+    '新密码',
+  );
 
-  try {
-    await withBusy($('#password-form button[type="submit"]'), '提交中…', () =>
-      api.changePassword({ old_password: oldPassword, new_password: newPassword }),
-    );
-    resetPasswordForm();
-    leaveApp();
-    showAuth('login', '密码已修改，请使用新密码重新登录');
-    toast('密码已修改，请重新登录', 'success');
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    showAlert(alert, err.message || '修改失败，请重试');
-  }
+  await api.changePassword({ old_password: oldPassword, new_password: newPassword });
+  $('#password-form').reset();
+  leaveApp();
+  showAuth('login', '密码已修改，请使用新密码重新登录');
+  toast('密码已修改，请重新登录', 'success');
 }
 
-/* ============================== 事件绑定 ============================== */
+/* ============================== 事件绑定与启动 ============================== */
 
 function bindEvents() {
-  // 登录 / 注册切换
+  // 登录 / 注册 / 退出
   $('#tab-login').addEventListener('click', () => switchAuthTab('login'));
   $('#tab-register').addEventListener('click', () => switchAuthTab('register'));
-  $$('[data-auth-tab]').forEach((button) => {
-    button.addEventListener('click', () => switchAuthTab(button.dataset.authTab));
+  $$('[data-auth-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
   });
-
-  $('#login-form').addEventListener('submit', handleLogin);
-  $('#register-form').addEventListener('submit', handleRegister);
   $('#logout-btn').addEventListener('click', handleLogout);
 
-  // 主题切换
-  $$('.theme-toggle').forEach((button) => button.addEventListener('click', toggleTheme));
-  updateThemeButtons();
+  // 表单提交
+  bindForm('#login-form', '登录中…', submitLogin);
+  bindForm('#register-form', '注册中…', submitRegister);
+  bindForm('#todo-form', '保存中…', submitTodo);
+  bindForm('#profile-form', '保存中…', submitProfile);
+  bindForm('#password-form', '提交中…', submitPassword);
 
-  // 导航
-  $$('.nav-btn').forEach((button) => {
-    button.addEventListener('click', () => switchView(button.dataset.view));
+  // 主题与主导航
+  $$('.theme-toggle').forEach((btn) => btn.addEventListener('click', toggleTheme));
+  applyTheme(document.documentElement.dataset.theme, { persist: false });
+  $$('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
 
-  // 筛选
-  $$('.seg').forEach((button) => {
-    button.addEventListener('click', () => setStatus(button.dataset.status));
-  });
-  $$('.stat').forEach((button) => {
-    button.addEventListener('click', () => setStatus(button.dataset.status));
+  // 筛选、搜索、排序与分页
+  $$('.seg').forEach((btn) => {
+    btn.addEventListener('click', () => setStatus(btn.dataset.status));
   });
 
+  const triggerSearch = () => {
+    const keyword = $('#search-input').value;
+    if (keyword === state.filters.keyword) return;
+    state.filters.keyword = keyword;
+    state.filters.page = 1;
+    loadTodos();
+  };
   $('#search-input').addEventListener('input', () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      const keyword = $('#search-input').value;
-      if (keyword === state.filters.keyword) return;
-      state.filters.keyword = keyword;
-      state.filters.page = 1;
-      loadTodos();
-    }, 300);
+    searchTimer = setTimeout(triggerSearch, 300);
   });
   $('#search-input').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      clearTimeout(searchTimer);
-      state.filters.keyword = $('#search-input').value;
-      state.filters.page = 1;
-      loadTodos();
-    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    triggerSearch();
   });
 
   $('#sort-select').addEventListener('change', (event) => {
@@ -839,62 +801,44 @@ function bindEvents() {
     state.filters.page = 1;
     loadTodos();
   });
-
   $('#page-size').addEventListener('change', (event) => {
     state.filters.pageSize = Number(event.target.value) || 10;
     state.filters.page = 1;
     loadTodos();
   });
   $('#prev-page').addEventListener('click', () => {
-    if (state.filters.page <= 1) return;
-    state.filters.page -= 1;
-    loadTodos();
+    if (state.filters.page > 1) {
+      state.filters.page -= 1;
+      loadTodos();
+    }
   });
   $('#next-page').addEventListener('click', () => {
     const totalPages = Math.max(1, Math.ceil(state.list.total / state.list.pageSize));
-    if (state.filters.page >= totalPages) return;
-    state.filters.page += 1;
-    loadTodos();
+    if (state.filters.page < totalPages) {
+      state.filters.page += 1;
+      loadTodos();
+    }
   });
 
-  // 新建 / 编辑待办
-  $('#new-todo-btn').addEventListener('click', () => openTodoModal(null));
-  $('#todo-form').addEventListener('submit', handleTodoSubmit);
-
-  $$('[data-close]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const id = button.dataset.close;
-      if (id === 'todo-modal') state.editing = null;
-      closeModal(id);
-    });
+  // 待办弹窗
+  $('#new-todo-btn').addEventListener('click', () => openTodoModal());
+  $$('[data-close="todo-modal"]').forEach((btn) => btn.addEventListener('click', closeTodoModal));
+  $('#todo-modal').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) closeTodoModal();
   });
-
-  ['todo-modal', 'confirm-modal'].forEach((id) => {
-    document.getElementById(id).addEventListener('click', (event) => {
-      if (event.target !== event.currentTarget) return;
-      if (id === 'todo-modal') state.editing = null;
-      closeModal(id);
-    });
-  });
-
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    if (!$('#todo-modal').hidden) {
-      state.editing = null;
-      closeModal('todo-modal');
+    if (event.key === 'Escape' && !$('#todo-modal').hidden) {
+      closeTodoModal();
     }
   });
 
   // 列表事件委托
   $('#todo-list').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
-    if (!button) return;
-    const article = button.closest('.todo');
-    if (!article) return;
-    const id = article.dataset.id;
-
+    const id = button?.closest('.todo')?.dataset.id;
+    if (!id) return;
     if (button.dataset.action === 'edit') {
-      const todo = state.list.items.find((item) => String(item.id) === id);
+      const todo = findTodo(id);
       if (todo) openTodoModal(todo);
     } else if (button.dataset.action === 'delete') {
       removeTodo(id);
@@ -903,31 +847,12 @@ function bindEvents() {
 
   $('#todo-list').addEventListener('change', (event) => {
     const checkbox = event.target.closest('input[data-action="toggle"]');
-    if (!checkbox) return;
-    const article = checkbox.closest('.todo');
-    if (!article) return;
-    toggleTodo(article.dataset.id, checkbox.checked);
+    const id = checkbox?.closest('.todo')?.dataset.id;
+    if (id) toggleTodo(id, checkbox.checked);
   });
 
-  // 资料 / 密码
-  $('#profile-form').addEventListener('submit', handleProfileSubmit);
-  $('#password-form').addEventListener('submit', handlePasswordSubmit);
-
-  // 输入时清掉上一次的错误提示
-  [
-    ['#login-form', '#login-alert'],
-    ['#register-form', '#register-alert'],
-    ['#profile-form', '#profile-alert'],
-    ['#password-form', '#password-alert'],
-    ['#todo-form', '#todo-alert'],
-  ].forEach(([form, alert]) => {
-    $(form).addEventListener('input', () => clearAlert($(alert)));
-  });
+  window.addEventListener('session-expired', handleSessionExpired);
 }
-
-window.addEventListener('session-expired', handleSessionExpired);
-
-/* ============================== 启动 ============================== */
 
 async function boot() {
   bindEvents();
