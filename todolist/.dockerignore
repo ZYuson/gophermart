@@ -1,0 +1,11 @@
+.git
+.gitignore
+.vscode
+.idea
+web
+docs
+*.md
+todolist.api
+*.log
+Dockerfile
+.dockerignore
