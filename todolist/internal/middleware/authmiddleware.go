@@ -1,3 +1,6 @@
+// Code scaffolded by goctl. Safe to edit.
+// goctl 1.10.2
+
 package middleware
 
 import (
@@ -5,11 +8,12 @@ import (
 
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/rest/httpx"
-	
+
 	"todolist/internal/apperr"
 	"todolist/internal/session"
 	"todolist/internal/store"
 )
+
 func Auth(sessions *store.SessionStore) rest.Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {

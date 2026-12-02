@@ -5,12 +5,11 @@ package user
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"golang.org/x/crypto/bcrypt"
 
 	"todolist/internal/apperr"
+	"todolist/internal/model"
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
@@ -44,17 +43,17 @@ func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordReq) (*typ
 	if err != nil {
 		return nil, err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.OldPassword)) != nil {
+	if !user.CheckPassword(req.OldPassword) {
 		return nil, apperr.BadRequest("原密码不正确")
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	hash, err := model.HashPassword(req.NewPassword)
 	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
+		return nil, err
 	}
 
 	// 改密码和踢掉所有设备必须一起成功
-	if err := l.svcCtx.Users.UpdatePassword(l.ctx, userID, string(hash)); err != nil {
+	if err := l.svcCtx.Users.UpdatePassword(l.ctx, userID, hash); err != nil {
 		return nil, err
 	}
 

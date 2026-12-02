@@ -10,8 +10,8 @@ import (
 )
 
 type Error struct {
-	Status	int
-	Message	string
+	Status  int
+	Message string
 }
 
 func (err *Error) Error() string {

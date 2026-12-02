@@ -13,6 +13,7 @@ import (
 	"todolist/internal/svc"
 	"todolist/internal/types"
 )
+
 type ListTodosLogic struct {
 	logx.Logger
 	ctx    context.Context
@@ -48,9 +49,9 @@ func (l *ListTodosLogic) ListTodos(req *types.ListTodosReq) (*types.TodoListResp
 		items = append(items, toItem(t))
 	}
 	return &types.TodoListResp{
-		Items:	  items,
-		Total:	  total,
-		Page: 	  f.Page,
+		Items:    items,
+		Total:    total,
+		Page:     f.Page,
 		PageSize: f.PageSize,
-		}, nil
+	}, nil
 }

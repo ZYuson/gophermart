@@ -13,11 +13,11 @@ import (
 )
 
 type ServiceContext struct {
-	Config		config.Config
-	Users 		*store.UserStore
-	Todos 		*store.TodoStore
-	Sessions 	*store.SessionStore
-	Auth		rest.Middleware
+	Config   config.Config
+	Users    *store.UserStore
+	Todos    *store.TodoStore
+	Sessions *store.SessionStore
+	Auth     rest.Middleware
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
@@ -25,10 +25,10 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	logx.Must(err)
 	sessions := store.NewSessionStore(db)
 	return &ServiceContext{
-		Config:		c,
-		Users:		store.NewUserStore(db),
-		Todos:		store.NewTodoStore(db),
-		Sessions:	sessions,
-		Auth:		middleware.Auth(sessions),
+		Config:   c,
+		Users:    store.NewUserStore(db),
+		Todos:    store.NewTodoStore(db),
+		Sessions: sessions,
+		Auth:     middleware.Auth(sessions),
 	}
 }

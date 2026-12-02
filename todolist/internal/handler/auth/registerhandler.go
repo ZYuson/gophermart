@@ -6,9 +6,7 @@ package auth
 import (
 	"net/http"
 
-	"github.com/zeromicro/go-zero/rest/httpx"
-
-	"todolist/internal/apperr"
+	"todolist/internal/httputil"
 	"todolist/internal/logic/auth"
 	"todolist/internal/svc"
 	"todolist/internal/types"
@@ -16,18 +14,11 @@ import (
 
 func RegisterHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.RegisterReq
-		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, apperr.BadRequest("请求参数格式不正确"))
+		req, ok := httputil.Parse[types.RegisterReq](w, r)
+		if !ok {
 			return
 		}
-
-		l := auth.NewRegisterLogic(r.Context(), svcCtx)
-		resp, err := l.Register(&req)
-		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
-		} else {
-			httpx.OkJsonCtx(r.Context(), w, resp)
-		}
+		resp, err := auth.NewRegisterLogic(r.Context(), svcCtx).Register(req)
+		httputil.Respond(w, r, resp, err)
 	}
 }

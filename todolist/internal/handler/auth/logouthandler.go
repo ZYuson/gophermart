@@ -6,8 +6,7 @@ package auth
 import (
 	"net/http"
 
-	"github.com/zeromicro/go-zero/rest/httpx"
-
+	"todolist/internal/httputil"
 	"todolist/internal/logic/auth"
 	"todolist/internal/session"
 	"todolist/internal/svc"
@@ -20,11 +19,9 @@ func LogoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			token = c.Value
 		}
 		resp, err := auth.NewLogoutLogic(r.Context(), svcCtx).Logout(token)
-		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
-			return
+		if err == nil {
+			session.ClearCookie(w)
 		}
-		session.ClearCookie(w)
-		httpx.OkJsonCtx(r.Context(), w, resp)
+		httputil.Respond(w, r, resp, err)
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	
+
 	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
@@ -36,5 +36,6 @@ func (l *MeLogic) Me() (*types.UserInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &types.UserInfo{ID: user.ID, Nickname: user.Nickname, Email: user.Email}, nil
+	info := types.ToUserInfo(*user)
+	return &info, nil
 }

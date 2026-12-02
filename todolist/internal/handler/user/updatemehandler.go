@@ -6,9 +6,7 @@ package user
 import (
 	"net/http"
 
-	"github.com/zeromicro/go-zero/rest/httpx"
-
-	"todolist/internal/apperr"
+	"todolist/internal/httputil"
 	"todolist/internal/logic/user"
 	"todolist/internal/svc"
 	"todolist/internal/types"
@@ -16,18 +14,11 @@ import (
 
 func UpdateMeHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.UpdateMeReq
-		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, apperr.BadRequest("请求参数格式不正确"))
+		req, ok := httputil.Parse[types.UpdateMeReq](w, r)
+		if !ok {
 			return
 		}
-
-		l := user.NewUpdateMeLogic(r.Context(), svcCtx)
-		resp, err := l.UpdateMe(&req)
-		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
-		} else {
-			httpx.OkJsonCtx(r.Context(), w, resp)
-		}
+		resp, err := user.NewUpdateMeLogic(r.Context(), svcCtx).UpdateMe(req)
+		httputil.Respond(w, r, resp, err)
 	}
 }

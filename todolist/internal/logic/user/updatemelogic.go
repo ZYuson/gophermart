@@ -41,7 +41,7 @@ func (l *UpdateMeLogic) UpdateMe(req *types.UpdateMeReq) (*types.UserInfo, error
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if err := l.svcCtx.Users.UpdateProfile(l.ctx, userID, nickname, email); err != nil {
 		return nil, err
 	}

@@ -9,7 +9,7 @@ type Config struct {
 	rest.RestConf
 
 	MySQL struct {
-		DSN	string
+		DSN string
 	}
-	SecureCookie	bool
+	SecureCookie bool
 }

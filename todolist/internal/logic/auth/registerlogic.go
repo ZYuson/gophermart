@@ -5,10 +5,8 @@ package auth
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/zeromicro/go-zero/core/logx"
-	"golang.org/x/crypto/bcrypt"
 
 	"todolist/internal/model"
 	"todolist/internal/svc"
@@ -42,19 +40,17 @@ func (l *RegisterLogic) Register(req *types.RegisterReq) (*types.RegisterResp, e
 	if err != nil {
 		return nil, err
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := model.HashPassword(req.Password)
 	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
+		return nil, err
 	}
 	user := model.User{
 		Email:        email,
 		Nickname:     nickname,
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 	}
 	if err := l.svcCtx.Users.Create(l.ctx, &user); err != nil {
 		return nil, err
 	}
-	return &types.RegisterResp{User: types.UserInfo{
-		ID: user.ID, Nickname: user.Nickname, Email: user.Email,
-	}}, nil
+	return &types.RegisterResp{User: types.ToUserInfo(user)}, nil
 }

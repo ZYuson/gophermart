@@ -28,8 +28,7 @@ type LoginReq struct {
 }
 
 type LoginResp struct {
-	Token string   `json:"-"`
-	User  UserInfo `json:"user"`
+	User UserInfo `json:"user"`
 }
 
 type OkResp struct {

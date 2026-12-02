@@ -6,30 +6,23 @@ package auth
 import (
 	"net/http"
 
-	"github.com/zeromicro/go-zero/rest/httpx"
-
-	"todolist/internal/apperr"
-	"todolist/internal/session"
+	"todolist/internal/httputil"
 	"todolist/internal/logic/auth"
+	"todolist/internal/session"
 	"todolist/internal/svc"
 	"todolist/internal/types"
 )
 
 func LoginHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.LoginReq
-		if err := httpx.Parse(r, &req); err != nil {
-			httpx.ErrorCtx(r.Context(), w, apperr.BadRequest("请求参数格式不正确"))
+		req, ok := httputil.Parse[types.LoginReq](w, r)
+		if !ok {
 			return
 		}
-
-		l := auth.NewLoginLogic(r.Context(), svcCtx)
-		resp, err := l.Login(&req)
-		if err != nil {
-			httpx.ErrorCtx(r.Context(), w, err)
-		} else {
-			session.SetCookie(w, resp.Token, svcCtx.Config.SecureCookie)
-			httpx.OkJsonCtx(r.Context(), w, resp)
+		resp, token, err := auth.NewLoginLogic(r.Context(), svcCtx).Login(req)
+		if err == nil {
+			session.SetCookie(w, token, svcCtx.Config.SecureCookie)
 		}
+		httputil.Respond(w, r, resp, err)
 	}
 }

@@ -28,8 +28,7 @@ type LoginReq {
 }
 
 type LoginResp {
-	Token string   `json:"-"`
-	User  UserInfo `json:"user"`
+	User UserInfo `json:"user"`
 }
 
 // ---------- 用户 ----------
