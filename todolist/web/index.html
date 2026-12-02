@@ -161,7 +161,6 @@
           <button class="nav-btn is-active" type="button" data-view="todos">待办事项</button>
           <button class="nav-btn" type="button" data-view="profile">个人资料</button>
           <button class="nav-btn" type="button" data-view="password">修改密码</button>
-          <button class="nav-btn" type="button" data-view="about">作业说明</button>
         </div>
       </nav>
     </header>
@@ -310,62 +309,6 @@
               <span class="muted small">修改后需要重新登录</span>
             </div>
           </form>
-        </div>
-      </section>
-
-      <!-- 作业说明 -->
-      <section id="view-about" class="view" hidden>
-        <div class="page-head">
-          <div>
-            <h2>作业说明</h2>
-            <p>本轮「后端基础」的完成情况与接口一览，方便答辩时对照说明。</p>
-          </div>
-        </div>
-
-        <div class="about-grid">
-          <div class="card">
-            <h3>本轮要求对照</h3>
-            <ul class="checklist">
-              <li><span class="tick">✓</span><div><strong>数据库</strong>：MySQL 存储用户、待办与会话，建表脚本在 <code>docs/db/schema.sql</code>，应用重启后数据保留。</div></li>
-              <li><span class="tick">✓</span><div><strong>TodoList</strong>：创建、列表、详情、修改（含完成状态）、删除；非法参数与不存在的待办返回明确错误。</div></li>
-              <li><span class="tick">✓</span><div><strong>网页登录与鉴权</strong>：注册、登录、退出、查看与修改资料、修改密码；Cookie + Session 鉴权，未登录访问返回 401，用户之间数据隔离。</div></li>
-              <li><span class="tick">✓</span><div><strong>接口文档与调试</strong>：OpenAPI 与 Markdown 文档在 <code>docs/apifox/</code>，本页面可直接操作验证。</div></li>
-              <li><span class="tick">✓</span><div><strong>扩展与部署</strong>：支持待办筛选、关键词搜索、排序、分页与截止时间（Bonus），并提供 Docker Compose 一键启动配置。</div></li>
-            </ul>
-          </div>
-
-          <div class="card">
-            <h3>接口一览</h3>
-            <div class="table-wrap">
-              <table class="api-table">
-                <thead><tr><th>方法</th><th>路径</th><th>说明</th><th>登录</th></tr></thead>
-                <tbody>
-                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/register</code></td><td>注册</td><td>否</td></tr>
-                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/login</code></td><td>登录，返回 Set-Cookie</td><td>否</td></tr>
-                  <tr><td><span class="method post">POST</span></td><td><code>/api/auth/logout</code></td><td>退出登录（清除会话）</td><td>幂等</td></tr>
-                  <tr><td><span class="method get">GET</span></td><td><code>/api/users/me</code></td><td>查询个人信息</td><td>是</td></tr>
-                  <tr><td><span class="method put">PUT</span></td><td><code>/api/users/me</code></td><td>修改昵称与邮箱</td><td>是</td></tr>
-                  <tr><td><span class="method put">PUT</span></td><td><code>/api/users/password</code></td><td>修改密码</td><td>是</td></tr>
-                  <tr><td><span class="method get">GET</span></td><td><code>/api/todos</code></td><td>列表（筛选 / 搜索 / 排序 / 分页）</td><td>是</td></tr>
-                  <tr><td><span class="method post">POST</span></td><td><code>/api/todos</code></td><td>创建待办</td><td>是</td></tr>
-                  <tr><td><span class="method get">GET</span></td><td><code>/api/todos/{id}</code></td><td>待办详情</td><td>是</td></tr>
-                  <tr><td><span class="method put">PUT</span></td><td><code>/api/todos/{id}</code></td><td>全量更新待办</td><td>是</td></tr>
-                  <tr><td><span class="method delete">DELETE</span></td><td><code>/api/todos/{id}</code></td><td>删除待办</td><td>是</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>怎么运行</h3>
-            <ol class="steps">
-              <li>启动 MySQL，导入 <code>docs/db/schema.sql</code> 初始化数据库。</li>
-              <li>设置 <code>MYSQL_DSN</code> 后运行后端：<code>go run . -f etc/todolist-api.yaml</code>，监听 8888。</li>
-              <li>启动页面服务：<code>python web/serve.py</code>，它会把 <code>/api</code> 代理到 8888。</li>
-              <li>浏览器打开 <code>http://127.0.0.1:3000</code>，注册后即可使用。</li>
-            </ol>
-            <p class="muted small">Cookie 鉴权要求页面和接口同源：本机开发使用 <code>web/serve.py</code> 做静态托管与反向代理，Docker 环境则由 Nginx 容器统一代理（默认访问 <code>http://127.0.0.1:3001</code>）。</p>
-          </div>
         </div>
       </section>
 

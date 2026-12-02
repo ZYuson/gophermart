@@ -635,40 +635,6 @@ code { font-family: var(--mono); font-size: .92em; }
 .profile-summary strong { font-size: 16px; }
 .profile-summary p { font-size: 13px; margin-top: 3px; }
 
-/* ---------- 作业说明 ---------- */
-.about-grid { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
-.about-grid .card:last-child { grid-column: 1 / -1; }
-
-.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.checklist li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.7; color: var(--text-soft); }
-.checklist .tick {
-  width: 20px; height: 20px; margin-top: 2px;
-  display: grid; place-items: center;
-  border-radius: 50%; background: var(--success-soft); color: var(--success);
-  font-size: 12px; font-weight: 700;
-}
-.checklist code, .steps code { background: var(--surface-soft); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
-
-.steps { margin: 0; padding-left: 20px; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.7; color: var(--text-soft); }
-.steps + p { margin-top: 14px; }
-
-.table-wrap { overflow-x: auto; }
-.api-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.api-table th, .api-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.api-table th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--surface-soft); }
-.api-table tr:last-child td { border-bottom: 0; }
-.api-table td code { font-size: 12.5px; }
-
-.method {
-  display: inline-block; min-width: 54px; text-align: center;
-  padding: 1px 7px; border-radius: 5px;
-  font-family: var(--mono); font-size: 11px; font-weight: 700;
-}
-.method.get { background: var(--accent-soft); color: var(--accent-ink); }
-.method.post { background: var(--success-soft); color: var(--success); }
-.method.put { background: var(--warning-soft); color: var(--warning); }
-.method.delete { background: var(--danger-soft); color: var(--danger); }
-
 /* ---------- 弹窗 ---------- */
 .modal {
   position: fixed; inset: 0; z-index: 80;
@@ -701,7 +667,6 @@ code { font-family: var(--mono); font-size: .92em; }
   .auth-brand { max-width: 100%; text-align: center; }
   .auth-brand .logo-lg { margin: 0 auto; }
   .auth-points { justify-items: center; }
-  .about-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
