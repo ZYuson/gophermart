@@ -22,6 +22,8 @@ func NewTodoStore(db *gorm.DB) *TodoStore { return &TodoStore{db: db} }
 
 var errTodoNotFound = apperr.NotFound("待办不存在")
 
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 // todoOrders 是排序白名单：只有这里的 key 会被拼进 ORDER BY。
 var todoOrders = map[string]string{
 	"created_desc": "created_at DESC, id DESC",
@@ -93,7 +95,7 @@ func (s *TodoStore) filtered(ctx context.Context, f TodoFilter) *gorm.DB {
 		q = q.Where("completed = ?", true)
 	}
 	if kw := strings.TrimSpace(f.Keyword); kw != "" {
-		like := "%" + kw + "%"
+		like := "%" + likeEscaper.Replace(kw) + "%"
 		q = q.Where("title LIKE ? OR content LIKE ?", like, like)
 	}
 	return q

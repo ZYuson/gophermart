@@ -38,6 +38,9 @@ func (l *UpdateTodoLogic) UpdateTodo(req *types.UpdateTodoReq) (*types.TodoItem,
 	if err != nil {
 		return nil, err
 	}
+	if err := validate.Content(req.Content); err != nil {
+		return nil, err
+	}
 	dueAt, err := parseDueAt(req.DueAt)
 	if err != nil {
 		return nil, err

@@ -3,6 +3,7 @@ package validate
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"todolist/internal/apperr"
 )
@@ -10,7 +11,7 @@ import (
 var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 func Email(s string) (string, error) {
-	s = strings.TrimSpace(s)
+	s = strings.ToLower(strings.TrimSpace(s))
 	if !emailRe.MatchString(s) {
 		return "", apperr.BadRequest("邮箱格式不正确")
 	}
@@ -29,7 +30,7 @@ func Password(s string) error {
 
 func Nickname(s string) (string, error) {
 	s = strings.TrimSpace(s)
-	if n := len([]rune(s)); n < 1 || n > 64 {
+	if n := utf8.RuneCountInString(s); n < 1 || n > 64 {
 		return "", apperr.BadRequest("昵称长度需要在 1~64 个字符之间")
 	}
 	return s, nil
@@ -37,9 +38,15 @@ func Nickname(s string) (string, error) {
 
 func Title(s string) (string, error) {
 	t := strings.TrimSpace(s)
-	n := len([]rune(t))
-	if n < 1 || n > 255 {
+	if n := utf8.RuneCountInString(t); n < 1 || n > 255 {
 		return "", apperr.BadRequest("标题长度需要在 1~255 个字符之间")
 	}
 	return t, nil
+}
+
+func Content(s string) error {
+	if utf8.RuneCountInString(s) > 5000 {
+		return apperr.BadRequest("内容长度不能超过 5000 个字符")
+	}
+	return nil
 }

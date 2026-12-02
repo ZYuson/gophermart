@@ -33,7 +33,8 @@ func NewLoginLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginLogic 
 }
 
 func (l *LoginLogic) Login(req *types.LoginReq) (*types.LoginResp, string, error) {
-	user, err := l.svcCtx.Users.GetByEmail(l.ctx, strings.TrimSpace(req.Email))
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	user, err := l.svcCtx.Users.GetByEmail(l.ctx, email)
 	if err != nil {
 		return nil, "", err
 	}

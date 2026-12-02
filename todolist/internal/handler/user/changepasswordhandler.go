@@ -21,7 +21,7 @@ func ChangePasswordHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := user.NewChangePasswordLogic(r.Context(), svcCtx).ChangePassword(req)
 		if err == nil {
-			session.ClearCookie(w)
+			session.ClearCookie(w, svcCtx.Config.SecureCookie)
 		}
 		httputil.Respond(w, r, resp, err)
 	}

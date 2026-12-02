@@ -168,7 +168,7 @@ HTTP Status Code **400**
 
 POST /api/auth/logout
 
-退出当前会话：服务端删除 session 记录并清除 Cookie。需要已登录。
+幂等退出当前会话：携带有效 Cookie 时服务端删除对应 session 记录并清除 Cookie；未登录或会话已过期时也直接清除 Cookie 并返回 200。
 
 > Response Examples
 
@@ -185,7 +185,6 @@ POST /api/auth/logout
 |HTTP Status Code |Meaning|Description|Data schema|
 |---|---|---|---|
 |200|[OK](https://tools.ietf.org/html/rfc7231#section-6.3.1)|none|Inline|
-|401|[Unauthorized](https://tools.ietf.org/html/rfc7235#section-3.1)|none|Inline|
 
 ### Responses Data Schema
 
@@ -194,12 +193,6 @@ HTTP Status Code **200**
 |Name|Type|Required|Restrictions|Title|description|
 |---|---|---|---|---|---|
 |» message|string|false|none||none|
-
-HTTP Status Code **401**
-
-|Name|Type|Required|Restrictions|Title|description|
-|---|---|---|---|---|---|
-|» error|string|false|none||none|
 
 # 02-Todo
 
@@ -226,7 +219,7 @@ POST /api/todos
 |body|body|object| yes |none|
 |» title|body|string| yes |标题，1~255 字符|
 |» due_at|body|string| no |截止时间，RFC3339 格式，可选|
-|» content|body|string| no |内容，可选|
+|» content|body|string| no |内容，可选，最多 5000 字符|
 
 > Response Examples
 
@@ -282,14 +275,14 @@ HTTP Status Code **401**
 
 GET /api/todos
 
-分页查询当前登录用户的待办，支持状态筛选、标题关键词搜索和排序。只会返回自己的数据。
+分页查询当前登录用户的待办，支持状态筛选、关键词搜索（标题或内容）和排序。只会返回自己的数据。
 
 ### Params
 
 |Name|Location|Type|Required|Description|
 |---|---|---|---|---|
 |status|query|string| no |筛选：all | active | completed，默认 all|
-|keyword|query|string| no |按标题模糊搜索|
+|keyword|query|string| no |按标题或内容模糊搜索|
 |sort|query|string| no |排序：created_desc | created_asc | due_asc | title_asc，默认 created_desc|
 |page|query|integer| no |页码，默认 1|
 |page_size|query|integer| no |每页条数，默认 10，最大 50|
@@ -442,8 +435,8 @@ PUT /api/todos/{id}
 |body|body|object| yes |none|
 |» due_at|body|string| yes |截止时间，RFC3339；空串表示清空|
 |» completed|body|boolean| yes |是否完成|
-|» title|body|string| yes |标题|
-|» content|body|string| yes |内容|
+|» title|body|string| yes |标题，1~255 字符|
+|» content|body|string| yes |内容，最多 5000 字符|
 
 > Response Examples
 

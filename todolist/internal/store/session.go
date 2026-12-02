@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 
 	"todolist/internal/model"
@@ -36,4 +37,31 @@ func (s *SessionStore) Get(ctx context.Context, tokenHash string) (*model.Sessio
 
 func (s *SessionStore) Delete(ctx context.Context, tokenHash string) error {
 	return s.db.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&model.Session{}).Error
+}
+
+func (s *SessionStore) DeleteExpired(ctx context.Context) error {
+	return s.db.WithContext(ctx).Where("expires_at <= ?", time.Now()).Delete(&model.Session{}).Error
+}
+
+func (s *SessionStore) StartCleanup(ctx context.Context, interval time.Duration) {
+	clean := func() {
+		cleanupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if err := s.DeleteExpired(cleanupCtx); err != nil && ctx.Err() == nil {
+			logx.Errorf("clean expired sessions: %v", err)
+		}
+	}
+
+	clean()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			clean()
+		}
+	}
 }

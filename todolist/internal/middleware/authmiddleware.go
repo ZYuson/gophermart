@@ -14,7 +14,7 @@ import (
 	"todolist/internal/store"
 )
 
-func Auth(sessions *store.SessionStore) rest.Middleware {
+func Auth(sessions *store.SessionStore, secureCookie bool) rest.Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
@@ -29,6 +29,7 @@ func Auth(sessions *store.SessionStore) rest.Middleware {
 				return
 			}
 			if sess == nil {
+				session.ClearCookie(w, secureCookie)
 				httpx.ErrorCtx(ctx, w, apperr.Unauthorized("登录已失效，请重新登录"))
 				return
 			}

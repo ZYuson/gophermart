@@ -20,7 +20,7 @@ func LogoutHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		}
 		resp, err := auth.NewLogoutLogic(r.Context(), svcCtx).Logout(token)
 		if err == nil {
-			session.ClearCookie(w)
+			session.ClearCookie(w, svcCtx.Config.SecureCookie)
 		}
 		httputil.Respond(w, r, resp, err)
 	}

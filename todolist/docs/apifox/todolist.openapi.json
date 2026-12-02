@@ -230,7 +230,7 @@
       "post": {
         "summary": "退出登录",
         "deprecated": false,
-        "description": "退出当前会话：服务端删除 session 记录并清除 Cookie。需要已登录。",
+        "description": "幂等退出当前会话：携带有效 Cookie 时服务端删除对应 session 记录并清除 Cookie；未登录或会话已过期时也直接清除 Cookie 并返回 200。",
         "tags": [
           "01-Auth"
         ],
@@ -246,22 +246,6 @@
                     "message": {
                       "type": "string",
                       "example": "已退出"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string",
-                      "example": "请先登录"
                     }
                   }
                 }
@@ -300,7 +284,7 @@
                     "type": "string"
                   },
                   "content": {
-                    "description": "内容，可选",
+                    "description": "内容，可选，最多 5000 字符",
                     "example": "西红柿、鸡蛋",
                     "type": "string"
                   }
@@ -395,7 +379,7 @@
       "get": {
         "summary": "查询待办列表",
         "deprecated": false,
-        "description": "分页查询当前登录用户的待办，支持状态筛选、标题关键词搜索和排序。只会返回自己的数据。",
+        "description": "分页查询当前登录用户的待办，支持状态筛选、关键词搜索（标题或内容）和排序。只会返回自己的数据。",
         "tags": [
           "02-Todo"
         ],
@@ -413,7 +397,7 @@
           {
             "name": "keyword",
             "in": "query",
-            "description": "按标题模糊搜索",
+            "description": "按标题或内容模糊搜索",
             "required": false,
             "example": "买菜",
             "schema": {
@@ -696,12 +680,12 @@
                   },
                   "title": {
                     "example": "买菜",
-                    "description": "标题",
+                    "description": "标题，1~255 字符",
                     "type": "string"
                   },
                   "content": {
                     "example": "西红柿、鸡蛋",
-                    "description": "内容",
+                    "description": "内容，最多 5000 字符",
                     "type": "string"
                   }
                 },

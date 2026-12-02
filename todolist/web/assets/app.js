@@ -185,6 +185,13 @@ function requireTitle(raw) {
   return title;
 }
 
+function requireContent(raw) {
+  if (runeLength(raw) > 5000) {
+    throw new Error('内容长度不能超过 5000 个字符');
+  }
+  return raw;
+}
+
 /* ============================== 主题 ============================== */
 
 const THEME_KEY = 'todolist-theme';
@@ -633,7 +640,7 @@ function openTodoModal(todo = null) {
 
 async function submitTodo() {
   const title = requireTitle($('#todo-title').value);
-  const content = $('#todo-content').value;
+  const content = requireContent($('#todo-content').value);
   const dueAt = localInputToIso($('#todo-due').value);
 
   if (state.editing) {
