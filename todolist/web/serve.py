@@ -9,7 +9,7 @@
 页面和接口必须同源才能带上 Cookie。这个脚本只做转发，不修改后端任何代码。
 
 用法：
-  python web/serve.py                    # http://127.0.0.1:3000
+  python web/serve.py                    # http://127.0.0.1:3001
   python web/serve.py --port 8080        # 换端口
   python web/serve.py --backend http://127.0.0.1:9000
 """
@@ -128,7 +128,7 @@ def check_backend(backend: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="TodoList 前端静态服务器（带 /api 反向代理）")
-    parser.add_argument("--port", type=int, default=3000, help="页面端口，默认 3000")
+    parser.add_argument("--port", type=int, default=3001, help="页面端口，默认 3001")
     parser.add_argument("--backend", default=BACKEND, help="后端地址，默认 http://127.0.0.1:8888")
     args = parser.parse_args()
 

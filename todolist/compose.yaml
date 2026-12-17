@@ -24,6 +24,8 @@ services:
     build: .
     image: todolist-api:local
     restart: unless-stopped
+    ports:
+      - "8888:8888"
     environment:
       MYSQL_DSN: "root:${MYSQL_ROOT_PASSWORD}@tcp(mysql:3306)/todolist?charset=utf8mb4&parseTime=True&loc=Local"
       TZ: Asia/Shanghai

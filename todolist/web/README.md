@@ -35,7 +35,7 @@ web/
 前提：MySQL 已启动、数据库已按 `docs/db/schema.sql` 初始化、后端已在 8888 运行。
 
 ```powershell
-# 1. 启动后端（在项目根目录）
+# 1. 启动后端（在项目根目录；若连接 Docker 启动的 MySQL，端口改为 3307）
 $env:MYSQL_DSN = 'root:你的密码@tcp(127.0.0.1:3306)/todolist?charset=utf8mb4&parseTime=True&loc=Local'
 go run . -f etc/todolist-api.yaml
 
@@ -43,7 +43,7 @@ go run . -f etc/todolist-api.yaml
 python web/serve.py
 
 # 3. 浏览器打开
-#    http://127.0.0.1:3000
+#    http://127.0.0.1:3001
 ```
 
 后端不在 8888 或页面端口被占用时：

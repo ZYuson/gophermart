@@ -49,7 +49,9 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-启动后浏览器打开 http://127.0.0.1:3001 即可使用。
+启动后：
+- 前端页面：http://127.0.0.1:3001
+- 后端 API（Apifox 调试地址）：http://127.0.0.1:8888
 
 ```bash
 # 停止 / 重启（保留数据）
